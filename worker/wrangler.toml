@@ -1,0 +1,16 @@
+# A chave do RAWG NÃO fica aqui: "npx wrangler secret put RAWG_KEY".
+name = "savepoint-rawg"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "LIMITES"
+class_name = "Limites"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Limites"]
+
+# Sem logs da Cloudflare: a URL do RAWG leva a chave.
+[observability]
+enabled = false

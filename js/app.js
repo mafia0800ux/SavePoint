@@ -39,7 +39,10 @@
     desligado: "A busca automática foi desligada nesta sessão: o RAWG não respondeu a este navegador.",
     tempo: "O RAWG demorou demais para responder.",
     rede: "Não foi possível falar com o RAWG.",
-    servidor: "O RAWG não respondeu como esperado."
+    servidor: "O RAWG não respondeu como esperado.",
+    "proxy-limite": "Você chegou ao limite de buscas de hoje.",
+    "proxy-cota": "A cota de buscas do site acabou por enquanto.",
+    "proxy-fora": "A busca automática está fora do ar."
   };
 
   var RESULTADOS_TESTE = {
@@ -1085,7 +1088,11 @@
     mostrarCapaEscolhida();
     cancelarBusca();
     var texto = armazenamento.limparTitulo(elemento("novo-titulo").value);
-    if (!rawg.temChave() || armazenamento.contarVisiveis(texto) < MIN_BUSCA || !armazenamento.tituloCabe(texto)) {
+    if (armazenamento.contarVisiveis(texto) < MIN_BUSCA || !armazenamento.tituloCabe(texto)) {
+      return;
+    }
+    if (!rawg.podeBuscar()) {
+      estadoDaBusca("Busca automática só no site publicado ou com a sua chave.");
       return;
     }
     buscaEspera = setTimeout(function () {
@@ -1149,6 +1156,7 @@
   }
 
   function atualizarUso() {
+    elemento("uso-rawg").hidden = !rawg.temChave();
     elemento("uso-rawg").textContent = "Buscas neste mês (estimativa deste navegador): " +
       rawg.usoDoMes().toLocaleString("pt-BR") + " de 20.000. A busca pausa em " + rawg.LIMITE_MES.toLocaleString("pt-BR") + ".";
   }

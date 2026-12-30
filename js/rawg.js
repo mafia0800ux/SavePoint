@@ -4,12 +4,15 @@ window.SAVEPOINT.rawg = (function () {
 
   // Nada daqui vai para o console: a URL da requisição leva a chave.
   var API = "https://api.rawg.io/api/games";
+  // Sem chave própria, a busca passa pelo Worker (worker/). Trocar SUBDOMINIO depois do deploy.
+  var PROXY = "https://savepoint-rawg.mafia0800ux.workers.dev";
   var TEMPO_LIMITE_MS = 8000;
   var LIMITE_MES = 18000; // 90% dos 20 mil do plano gratuito
   var VALIDADE_CACHE_MS = 30 * 24 * 60 * 60 * 1000;
   var MAX_BUSCAS = 50;
   var MAX_RESULTADOS = 6;
   var MAX_CHAVE = 100;
+  var MAX_BUSCA_PROXY = 100; // em code points, como o Worker conta
 
   var armazenamento = window.SAVEPOINT.armazenamento;
 
@@ -18,6 +21,7 @@ window.SAVEPOINT.rawg = (function () {
   var recusadaNaMemoria = false; // vale quando a recusa não pode ser gravada
   var falhasCors = 0;
   var usoNaMemoria = 0; // vale quando o contador não pode ser gravado
+  var proxyParado = null; // código que pausou o proxy
 
   function reiniciarSessao() {
     pausado = false;
@@ -31,6 +35,11 @@ window.SAVEPOINT.rawg = (function () {
 
   function temChave() {
     return armazenamento.lerChave() !== "";
+  }
+
+  // Por file:// o proxy não aceita a origem: só com chave própria.
+  function podeBuscar() {
+    return temChave() || window.location.protocol !== "file:";
   }
 
   function salvarChave(texto) {
@@ -102,6 +111,78 @@ window.SAVEPOINT.rawg = (function () {
     return item;
   }
 
+  // Lista de sugestões do corpo da resposta; null se ele não servir.
+  function itensDe(corpo) {
+    if (!corpo || !Array.isArray(corpo.results)) {
+      return null;
+    }
+    var itens = corpo.results.slice(0, MAX_RESULTADOS).map(function (item) {
+      return item ? sugestao(item.name, item.background_image) : null;
+    }).filter(Boolean);
+    // "Nenhum resultado" só quando a lista do RAWG veio vazia.
+    return corpo.results.length && !itens.length ? null : itens;
+  }
+
+  // Busca pelo Worker, sem chave: não conta uso nem marca recusa. Rejeita com "proxy-limite",
+  // "proxy-cota" (pausam o proxy até recarregar), "proxy-fora", "rede" ou "abortado".
+  function pedirProxy(texto, sinal) {
+    if (sinal && sinal.aborted) {
+      return Promise.reject("abortado");
+    }
+    if (proxyParado) {
+      return Promise.reject(proxyParado);
+    }
+    var controle = new AbortController();
+    var relogio = setTimeout(abortar, TEMPO_LIMITE_MS);
+    function abortar() {
+      controle.abort();
+    }
+    if (sinal) {
+      sinal.addEventListener("abort", abortar);
+    }
+    function encerrar() {
+      clearTimeout(relogio);
+      if (sinal) {
+        sinal.removeEventListener("abort", abortar);
+      }
+    }
+
+    var url = PROXY + "/games?search=" + encodeURIComponent(Array.from(texto).slice(0, MAX_BUSCA_PROXY).join(""));
+    return window.fetch(url, { signal: controle.signal, credentials: "omit", referrerPolicy: "no-referrer" }).then(function (resposta) {
+      if (resposta.status === 429) {
+        throw "proxy-limite";
+      }
+      return resposta.json().then(function (corpo) {
+        if (resposta.status === 503 && corpo && corpo.erro === "cota") {
+          throw "proxy-cota";
+        }
+        var itens = resposta.status === 200 ? itensDe(corpo) : null;
+        if (!itens) {
+          throw "proxy-fora";
+        }
+        return itens;
+      });
+    }).then(function (itens) {
+      encerrar();
+      return itens;
+    }).catch(function (erro) {
+      encerrar();
+      if (sinal && sinal.aborted) {
+        throw "abortado";
+      }
+      // Sem conexão o proxy não é o problema: não pausa.
+      if (window.navigator.onLine === false) {
+        throw "rede";
+      }
+      // Só o limite e a cota pausam; uma falha passageira deixa a próxima busca tentar.
+      if (erro === "proxy-limite" || erro === "proxy-cota") {
+        proxyParado = erro;
+        throw erro;
+      }
+      throw "proxy-fora";
+    });
+  }
+
   // Faz uma requisição. Rejeita com "limite", "recusada", "pausa", "servidor", "tempo", "rede",
   // "desligado" ou "abortado".
   function pedir(texto, sinal) {
@@ -159,14 +240,8 @@ window.SAVEPOINT.rawg = (function () {
       return resposta.json();
     }).then(function (corpo) {
       encerrar();
-      if (!corpo || !Array.isArray(corpo.results)) {
-        throw "servidor";
-      }
-      var itens = corpo.results.slice(0, MAX_RESULTADOS).map(function (item) {
-        return item ? sugestao(item.name, item.background_image) : null;
-      }).filter(Boolean);
-      // "Nenhum resultado" só quando a lista do RAWG veio vazia.
-      if (corpo.results.length && !itens.length) {
+      var itens = itensDe(corpo);
+      if (!itens) {
         throw "servidor";
       }
       return itens;
@@ -220,10 +295,11 @@ window.SAVEPOINT.rawg = (function () {
   }
 
   function buscar(texto, sinal) {
-    if (!temChave()) {
+    if (!podeBuscar()) {
       return Promise.reject("sem-chave");
     }
-    if (chaveRecusada()) {
+    var comChave = temChave();
+    if (comChave && chaveRecusada()) {
       return Promise.reject("recusada");
     }
     var chave = armazenamento.normalizarTitulo(texto);
@@ -231,13 +307,13 @@ window.SAVEPOINT.rawg = (function () {
     if (guardado) {
       return Promise.resolve(guardado);
     }
-    if (falhasCors >= 2) {
+    if (comChave && falhasCors >= 2) {
       return Promise.reject("desligado");
     }
-    if (pausado) {
+    if (comChave && pausado) {
       return Promise.reject("pausa");
     }
-    return pedir(texto, sinal).then(function (itens) {
+    return (comChave ? pedir : pedirProxy)(texto, sinal).then(function (itens) {
       guardarNoCache(chave, itens);
       return itens;
     });
@@ -259,6 +335,7 @@ window.SAVEPOINT.rawg = (function () {
   return {
     LIMITE_MES: LIMITE_MES,
     temChave: temChave,
+    podeBuscar: podeBuscar,
     chaveRecusada: chaveRecusada,
     salvarChave: salvarChave,
     apagarChave: apagarChave,

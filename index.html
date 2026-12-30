@@ -115,11 +115,11 @@
           <button id="fechar-config" class="botao botao--icone" type="button" aria-label="Fechar">✕</button>
         </div>
         <div class="config__corpo">
-          <p>Com uma chave do RAWG, o título ganha sugestões e capas. Sem ela, digite o título e envie a capa do computador.</p>
-          <p>Privacidade: o texto digitado na busca é enviado ao RAWG, e as imagens sugeridas são carregadas de lá. A chave fica só neste navegador.</p>
+          <p>No site publicado, o título ganha sugestões e capas sem precisar de chave. A sua chave do RAWG é opcional. Se a busca não funcionar, digite o título e envie a capa do computador.</p>
+          <p>Privacidade: o texto digitado na busca é enviado ao RAWG, e as imagens sugeridas são carregadas de lá. Sem chave, a busca passa pelo servidor do site (Cloudflare), que guarda um código derivado do seu IP para contar o limite diário. A sua chave, se salvar uma, fica só neste navegador.</p>
           <form id="formulario-chave" class="formulario" autocomplete="off">
             <div class="grupo formulario__titulo">
-              <label class="campo__rotulo" for="campo-chave">Chave da API do RAWG</label>
+              <label class="campo__rotulo" for="campo-chave">Chave da API do RAWG (opcional)</label>
               <input id="campo-chave" class="controle" type="password" maxlength="100" autocomplete="new-password" spellcheck="false">
             </div>
             <button class="botao botao--principal" type="submit">Salvar chave</button>
