@@ -2,10 +2,6 @@
 
 Uma "rede social dos games". A Entrega 4 (E4) permite montar a sua coleção de jogos, com capas e sugestões de títulos, dar notas e personalizar o perfil, tudo salvo no próprio navegador.
 
-## Como abrir
-
-Dê um duplo clique no `index.html`. Ele abre no navegador, sem instalar nada. A internet só é usada pela busca do RAWG, que é opcional. O JavaScript precisa estar ativado.
-
 ## Como usar
 
 - **Adicionar:** escreva o título (até 80 caracteres), escolha o status e clique em "Adicionar" (ou aperte Enter no título). Títulos repetidos não entram, mesmo com outras maiúsculas, acentos ou espaços extras.
