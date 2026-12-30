@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SAVEPOINT</title>
+  <meta name="theme-color" content="#171a20">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SavePoint">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <link rel="icon" type="image/svg+xml" href="img/icones/favicon.svg">
+  <link rel="apple-touch-icon" href="img/icones/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="faixa">
+      <p class="marca">
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" focusable="false">
+          <rect width="32" height="32" rx="8" fill="#4ea1ff"/>
+          <path d="M16 6l8 10-8 10-8-10z" fill="#0f1115"/>
+          <path d="M16 12l3 4-3 4-3-4z" fill="#e8eaef"/>
+        </svg>
+        SAVEPOINT
+      </p>
+      <div class="topo__acoes">
+        <button id="abrir-backup" class="botao" type="button" aria-haspopup="dialog" title="Backup" hidden>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><path d="M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="botao__texto">Backup</span>
+        </button>
+        <button id="abrir-rawg" class="botao" type="button" aria-haspopup="dialog" title="Busca RAWG" hidden>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span class="botao__texto">Busca RAWG</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="faixa">
+    <noscript>
+      <p class="estado">Ative o JavaScript no navegador para ver o seu perfil e os seus jogos.</p>
+    </noscript>
+
+      <div id="aviso" role="status"></div>
+      <section id="perfil" class="perfil" aria-labelledby="perfil-nome" hidden>
+        <img id="perfil-avatar" class="perfil__avatar" src="img/avatar.svg" alt="" width="64" height="64">
+        <div class="perfil__titulo">
+          <h1 id="perfil-nome" class="perfil__nome" dir="auto" tabindex="-1"></h1>
+          <button id="editar-perfil" class="botao botao--icone" type="button" aria-label="Editar perfil" title="Editar perfil" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+              <path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+        <ul id="perfil-contadores" class="contadores"></ul>
+        <p id="mensagem-perfil" class="mensagem" aria-live="polite"></p>
+      </section>
+      <dialog id="editor" class="janela editor" aria-labelledby="titulo-editor">
+        <form id="formulario-perfil" class="editor__corpo" autocomplete="off">
+          <div class="editor__topo">
+            <h2 id="titulo-editor" class="colecao__titulo editor__titulo">Editar perfil</h2>
+            <button id="fechar-editor" class="botao botao--icone" type="button" aria-label="Fechar">✕</button>
+          </div>
+          <div class="editor__foto">
+            <label class="editor__previa" for="campo-foto">
+              <img id="editor-avatar" class="perfil__avatar" src="img/avatar.svg" alt="" width="96" height="96">
+            </label>
+            <div class="editor__acoes">
+              <button id="alterar-foto" class="botao" type="button">Alterar foto</button>
+              <button id="remover-foto" class="botao" type="button">Remover foto</button>
+            </div>
+            <input id="campo-foto" class="so-leitor" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-hidden="true">
+          </div>
+          <div class="grupo">
+            <label class="campo__rotulo" for="campo-nome">Nome</label>
+            <input id="campo-nome" class="controle" type="text" maxlength="200" dir="auto">
+          </div>
+          <p id="mensagem-editor" class="mensagem" aria-live="polite"></p>
+          <div class="editor__acoes editor__acoes--fim">
+            <button id="cancelar-perfil" class="botao" type="button">Cancelar</button>
+            <button id="salvar-perfil" class="botao botao--principal" type="submit">Salvar</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="backup" class="janela" aria-labelledby="titulo-backup">
+        <div class="janela__topo">
+          <h2 id="titulo-backup" class="janela__titulo">Backup</h2>
+          <button id="fechar-backup" class="botao botao--icone" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <div class="config__corpo">
+          <p>A sua coleção fica só neste navegador. O arquivo de backup leva os jogos, as capas e o perfil. A chave do RAWG não vai junto.</p>
+          <section class="backup__secao" aria-labelledby="titulo-exportar">
+            <h3 id="titulo-exportar">Exportar</h3>
+            <div class="acoes">
+              <button id="exportar" class="botao botao--principal" type="button">Baixar cópia atual</button>
+              <button id="compartilhar" class="botao" type="button" hidden>Compartilhar</button>
+            </div>
+          </section>
+          <section class="backup__secao" aria-labelledby="titulo-importar">
+            <h3 id="titulo-importar">Importar</h3>
+            <p id="importar-ajuda" class="config__nota"></p>
+            <div class="acoes">
+              <button id="importar" class="botao" type="button" aria-describedby="importar-ajuda" disabled>Importar arquivo</button>
+            </div>
+            <input id="campo-importar" type="file" accept=".json,application/json" hidden>
+          </section>
+          <p id="mensagem-backup" class="mensagem" role="status"></p>
+          <p class="config__nota">No iPhone: instale o SavePoint na Tela de Início (no Safari, Compartilhar e depois “Adicionar à Tela de Início”) e exporte com frequência. O app instalado guarda os dados separados do Safari.</p>
+        </div>
+      </dialog>
+      <dialog id="config-rawg" class="janela" aria-labelledby="titulo-config">
+        <div class="janela__topo">
+          <h2 id="titulo-config" class="janela__titulo">Busca automática (RAWG)</h2>
+          <button id="fechar-config" class="botao botao--icone" type="button" aria-label="Fechar">✕</button>
+        </div>
+        <div class="config__corpo">
+          <p>Com uma chave do RAWG, o título ganha sugestões e capas. Sem ela, digite o título e envie a capa do computador.</p>
+          <p>Privacidade: o texto digitado na busca é enviado ao RAWG, e as imagens sugeridas são carregadas de lá. A chave fica só neste navegador.</p>
+          <form id="formulario-chave" class="formulario" autocomplete="off">
+            <div class="grupo formulario__titulo">
+              <label class="campo__rotulo" for="campo-chave">Chave da API do RAWG</label>
+              <input id="campo-chave" class="controle" type="password" maxlength="100" autocomplete="new-password" spellcheck="false">
+            </div>
+            <button class="botao botao--principal" type="submit">Salvar chave</button>
+            <button id="cancelar-chave" class="botao" type="button">Cancelar</button>
+          </form>
+          <div id="chave-salva" class="acoes">
+            <p class="acoes__texto">Chave salva</p>
+            <button id="testar-chave" class="botao botao--principal" type="button">Testar chave</button>
+            <button id="trocar-chave" class="botao" type="button">Trocar</button>
+            <button id="apagar-chave" class="botao botao--perigo" type="button">Apagar</button>
+          </div>
+          <p id="mensagem-chave" class="mensagem" role="status"></p>
+          <p id="uso-rawg" class="config__nota"></p>
+          <p class="config__nota"><a href="https://rawg.io/apidocs" target="_blank" rel="noopener noreferrer">Abrir o painel do RAWG</a> (abre em outra aba)</p>
+        </div>
+      </dialog>
+      <section id="colecao" class="colecao" aria-labelledby="titulo-jogos" hidden>
+        <form id="formulario" class="adicionar" aria-label="Adicionar jogo" autocomplete="off">
+          <div class="grupo formulario__titulo">
+            <label class="so-leitor" for="novo-titulo">Título</label>
+            <div class="combo">
+              <input id="novo-titulo" class="controle" type="text" maxlength="200" dir="auto" placeholder="Qual jogo você quer guardar?" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sugestoes-lista">
+              <div id="sugestoes" class="sugestoes" hidden>
+                <ul id="sugestoes-lista" role="listbox" aria-label="Sugestões do RAWG"></ul>
+                <p class="sugestoes__credito">Dados e imagens: <a href="https://rawg.io" target="_blank" rel="noopener noreferrer" tabindex="-1">RAWG</a></p>
+              </div>
+            </div>
+          </div>
+          <div class="grupo">
+            <label class="so-leitor" for="novo-status">Status</label>
+            <select id="novo-status" class="controle"></select>
+          </div>
+          <div class="grupo">
+            <input id="nova-capa" class="so-leitor" type="file" accept="image/jpeg,image/png,image/webp">
+            <label class="botao botao--arquivo" for="nova-capa">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><rect x="1.5" y="2.5" width="13" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 12l4-4 3 3 2-2 2 2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+              <span class="botao__texto">Capa<span class="so-leitor"> (opcional)</span></span>
+            </label>
+          </div>
+          <button id="adicionar" class="botao botao--principal" type="submit">Adicionar</button>
+        </form>
+
+        <p id="busca-estado" class="config__nota" role="status"></p>
+        <p id="capa-escolhida" class="config__nota" aria-live="polite"></p>
+        <p id="mensagem" class="mensagem" aria-live="polite"></p>
+
+        <div class="cabeca-grade">
+          <h2 id="titulo-jogos" tabindex="-1">Jogos</h2>
+          <p>Clique num jogo para editar</p>
+        </div>
+      </section>
+      <p id="estado" class="estado" role="status" hidden></p>
+      <ul id="jogos" class="jogos" aria-labelledby="titulo-jogos" hidden></ul>
+
+      <dialog id="editar-jogo" class="janela janela--jogo" aria-labelledby="jogo-titulo">
+        <div id="jogo-capa"></div>
+        <div class="janela__corpo">
+          <div class="janela__topo">
+            <div class="janela__nome">
+              <p class="janela__rotulo">Editar jogo</p>
+              <h2 id="jogo-titulo" class="janela__titulo" dir="auto"></h2>
+            </div>
+            <button id="fechar-jogo" class="botao botao--icone" type="button" aria-label="Fechar">✕</button>
+          </div>
+          <div class="campos">
+            <div class="grupo">
+              <label id="rotulo-jogo-status" class="campo__rotulo">Status<span class="so-leitor"></span></label>
+              <select class="controle" data-acao="status"></select>
+            </div>
+            <div class="grupo">
+              <label id="rotulo-jogo-nota" class="campo__rotulo">Nota<span class="so-leitor"></span></label>
+              <select class="controle" data-acao="nota"></select>
+            </div>
+          </div>
+          <p id="mensagem-jogo" class="mensagem" aria-live="polite"></p>
+          <div class="janela__acoes">
+            <button id="trocar-capa-jogo" class="botao" type="button" data-acao="capa">Trocar capa<span class="so-leitor" dir="auto"></span></button>
+            <button id="remover-jogo" class="botao botao--perigo" type="button" data-acao="remover">Remover <span class="so-leitor" dir="auto"></span></button>
+            <button id="pronto-jogo" class="botao botao--principal" type="button">Pronto</button>
+          </div>
+        </div>
+        <input id="campo-capa" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+      </dialog>
+    </main>
+
+  <footer class="faixa">
+    <div class="rodape">
+      <p>Dados e imagens: <a href="https://rawg.io" target="_blank" rel="noopener noreferrer">RAWG</a></p>
+      <button id="restaurar" class="botao botao--discreto" type="button" hidden>Restaurar exemplos</button>
+    </div>
+  </footer>
+
+  <script src="js/dados.js" defer></script>
+  <script src="js/armazenamento.js" defer></script>
+  <script src="js/foto.js" defer></script>
+  <script src="js/rawg.js" defer></script>
+  <script src="js/transferencia.js" defer></script>
+  <script src="js/pwa.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
