@@ -8,16 +8,17 @@ Dê um duplo clique no `index.html`. Nada a instalar; o JavaScript precisa estar
 
 ## Como usar
 
-- **Início:** perfil (o lápis edita nome e foto), atividade recente, melhores notas, média e contagem por status.
-- **Jogos:** adicione com título (até 80 caracteres, sem repetir), status (Quero jogar, Em andamento, Finalizado, Abandonado) e capa opcional (até 150). Filtre por status. Clique num jogo para mudar status, nota, fileira ou capa, ou para removê-lo (não há como desfazer).
-- **Tier List:** a nota define a fileira: S (4,5 ou mais), A (4,0), B (3,0), C (2,0), D (abaixo de 2,0) e "Sem nota". Você pode escolher a fileira à mão; ela vale até voltar para "Automática" ("Voltar tudo ao automático" faz isso com todos).
-- **Nota:** de 0 a 5, com uma casa decimal (ex.: 4,2). Sem nota é diferente de 0.
+- **Cabeçalho:** a lupa leva à busca na coleção; o avatar abre "Editar perfil", "Backup" e "Busca RAWG". As abas ficam embaixo no celular.
+- **Início:** perfil, número de jogos e de finalizados, média, "Jogando agora" e "Atividade recente".
+- **Jogos:** "+ Adicionar" abre o formulário: título (até 80 caracteres, sem repetir), status (Quero jogar, Em andamento, Finalizado, Abandonado) e capa opcional (até 150). Busque por nome e filtre por status (o botão de filtros traz Quero jogar e Abandonado). Toque num jogo para mudar status, nota, fileira ou capa, ou para removê-lo (não há como desfazer).
+- **Tier List:** a nota define a fileira: S (4,5 ou mais), A (4,0), B (3,0), C (2,0), D (abaixo de 2,0) e "Sem nota". Em "Editar", arraste pela alça ou escolha a fileira no menu; "Voltar tudo ao automático" desfaz as escolhas.
+- **Nota:** de 0 a 5, com uma casa decimal: toque numa estrela para um valor inteiro, arraste ou use ,0 a ,9 para os décimos. Sem nota é diferente de 0.
 
 Notas antigas, de 0 a 10, são divididas por 2.
 
 ## Backup
 
-O botão "Backup" exporta os jogos, as capas e o perfil para `savepoint-AAAA-MM-DD.json` (a chave do RAWG não vai junto). Importar **substitui** a coleção e só é liberado depois que você baixa ou compartilha a cópia atual. A coleção e o perfil anteriores também ficam copiados no navegador. O arquivo pode ter até 8 MB.
+"Backup", no menu do avatar, exporta os jogos, as capas e o perfil para `savepoint-AAAA-MM-DD.json` (a chave do RAWG não vai junto). Importar **substitui** a coleção e só é liberado depois que você baixa ou compartilha a cópia atual. A coleção e o perfil anteriores também ficam copiados no navegador. O arquivo pode ter até 8 MB.
 
 ## Onde os dados ficam
 
@@ -39,7 +40,7 @@ No site publicado, a busca funciona sem chave, por um Worker da Cloudflare (`wor
 
 ## Publicar (GitHub Pages)
 
-Quem publica é o dono. Envie ao repositório público `savepoint`: `index.html`, `manifest.webmanifest`, `sw.js`, `.nojekyll`, `README.md`, `css`, `js` e `img`. **Não envie** `testes`, `prototipo` nem `docs`. Em "Settings" > "Pages", publique o branch `main`, pasta `/ (root)`.
+Quem publica é o dono. Envie ao repositório público `savepoint`: `index.html`, `manifest.webmanifest`, `sw.js`, `.nojekyll`, `README.md`, `v3`, `img`, `css` e `js`. O código atual está em `v3`; `css` e `js` são os da versão anterior e continuam publicados para quem ainda tem a página antiga guardada no aparelho. Ao mudar qualquer arquivo do site, troque `VERSAO` no `sw.js`. **Não envie** `testes`, `prototipo` nem `docs`. Em "Settings" > "Pages", publique o branch `main`, pasta `/ (root)`.
 
 Todas as páginas da mesma conta `github.io` dividem os dados do navegador: não publique nela páginas com código de terceiros.
 
