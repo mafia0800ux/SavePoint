@@ -5,7 +5,7 @@ window.SAVEPOINT.armazenamento = (function () {
   var CHAVE = "savepoint:colecao";
   var CHAVE_BACKUP = "savepoint:colecao:backup";
   var CHAVE_TESTE = "savepoint:teste";
-  var VERSAO = 4;
+  var VERSAO = 5;
   var CHAVE_PERFIL = "savepoint:perfil";
   var VERSAO_PERFIL = 1;
   var MAX_TITULO = 80;
@@ -18,16 +18,21 @@ window.SAVEPOINT.armazenamento = (function () {
   var FORMATO_CAPA = /^c-[a-z0-9-]{1,40}$/;
   var PREFIXO_CAPA = "savepoint:capa:";
   var MAX_CAPAS = 150;
+  var PRAZO_CAPA_RECENTE_MS = 60000;
   var CHAVE_RAWG = "savepoint:rawg:chave";
   var CHAVE_USO = "savepoint:rawg:uso";
   var CHAVE_BUSCAS = "savepoint:rawg:buscas";
   var CHAVE_RECUSADA = "savepoint:rawg:recusada";
 
-  var STATUS = [
-    { valor: "quero-jogar", rotulo: "Quero jogar" },
-    { valor: "em-andamento", rotulo: "Em andamento" },
-    { valor: "finalizado", rotulo: "Finalizado" },
-    { valor: "abandonado", rotulo: "Abandonado" }
+  var regras = window.SAVEPOINT.regras;
+  var STATUS = regras.STATUS;
+  var FORMATO_DATA = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
+
+  // Jogos de exemplo das versões até a 4: só a migração precisa deles, para tirar os intactos.
+  var EXEMPLOS = [
+    { id: "dark-souls-3", titulo: "Dark Souls III", status: "finalizado" },
+    { id: "bloodborne", titulo: "Bloodborne", status: "finalizado" },
+    { id: "sekiro", titulo: "Sekiro: Shadows Die Twice", status: "em-andamento" }
   ];
 
   var contador = 0;
@@ -69,10 +74,6 @@ window.SAVEPOINT.armazenamento = (function () {
     return nome.length <= MAX_BRUTO && contarVisiveis(nome) <= MAX_NOME;
   }
 
-  function notaValida(nota) {
-    return Number.isInteger(nota) && nota >= 0 && nota <= 10;
-  }
-
   function novoId(jogos) {
     var id;
     function usado(jogo) {
@@ -91,8 +92,23 @@ window.SAVEPOINT.armazenamento = (function () {
     });
   }
 
-  function copiar(jogo, titulo) {
-    return { id: jogo.id, titulo: titulo, status: jogo.status, nota: notaValida(jogo.nota) ? jogo.nota : null, comentario: null, capa: capaValida(jogo.capa) ? jogo.capa : null };
+  function dataValida(data) {
+    return typeof data === "string" && FORMATO_DATA.test(data) && !isNaN(Date.parse(data));
+  }
+
+  // A única cópia de um jogo (leitura, gravação, tela e importação): campo inválido vira null.
+  // Campo novo do jogo entra aqui, ou se perde na primeira gravação.
+  function copiarJogo(jogo) {
+    return {
+      id: jogo.id,
+      titulo: jogo.titulo,
+      status: jogo.status,
+      nota: regras.notaValida(jogo.nota) ? jogo.nota : null,
+      comentario: null,
+      capa: capaValida(jogo.capa) ? jogo.capa : null,
+      atualizadoEm: dataValida(jogo.atualizadoEm) ? jogo.atualizadoEm : null,
+      tierManual: regras.tierValido(jogo.tierManual) ? jogo.tierManual : null
+    };
   }
 
   function capaValida(capa) {
@@ -132,10 +148,38 @@ window.SAVEPOINT.armazenamento = (function () {
       }
       ids[item.id] = true;
       titulos[chaveTitulo] = true;
-      jogos.push(copiar(item, titulo));
+      var jogo = copiarJogo(item);
+      jogo.titulo = titulo;
+      jogos.push(jogo);
     });
 
     return { jogos: jogos, descartados: itens.length - jogos.length };
+  }
+
+  // Exemplo que ninguém mexeu: mesmo id, título e status originais, sem nota e sem capa.
+  function exemploIntacto(item) {
+    return Boolean(item) && typeof item === "object" && EXEMPLOS.some(function (exemplo) {
+      return item.id === exemplo.id && item.titulo === exemplo.titulo && item.status === exemplo.status &&
+        (item.nota === null || item.nota === undefined) && !item.capa;
+    });
+  }
+
+  // Até a versão 4 a nota era um inteiro de 0 a 10. Também tira os exemplos intactos.
+  function paraVersao5(itens) {
+    var jogos = itens.filter(function (item) {
+      return !exemploIntacto(item);
+    });
+    return {
+      versao: 5,
+      exemplosRemovidos: itens.length - jogos.length,
+      jogos: jogos.map(function (item) {
+        if (!item || typeof item !== "object") {
+          return item;
+        }
+        var nota = Number.isInteger(item.nota) && item.nota >= 0 && item.nota <= 10 ? item.nota / 2 : null;
+        return Object.assign({}, item, { nota: nota, atualizadoEm: null, tierManual: null });
+      })
+    };
   }
 
   // Converte um formato antigo para o atual.
@@ -148,6 +192,9 @@ window.SAVEPOINT.armazenamento = (function () {
     }
     if (dados.versao === 3) {
       dados = { versao: 4, jogos: dados.jogos };
+    }
+    if (dados.versao === 4 && Array.isArray(dados.jogos)) {
+      dados = paraVersao5(dados.jogos);
     }
     return dados.versao === VERSAO ? dados : null;
   }
@@ -174,12 +221,23 @@ window.SAVEPOINT.armazenamento = (function () {
     }
     var resultado = validar(dados.jogos);
     resultado.situacao = "salvo";
+    resultado.exemplosRemovidos = dados.exemplosRemovidos || 0;
     return resultado;
+  }
+
+  // Sem espaço, descarta o cache de buscas do RAWG e tenta só mais uma vez. Lança se ainda não couber.
+  function gravarComFolga(chave, texto) {
+    try {
+      window.localStorage.setItem(chave, texto);
+    } catch (falha) {
+      window.localStorage.removeItem(CHAVE_BUSCAS);
+      window.localStorage.setItem(chave, texto);
+    }
   }
 
   function testarGravacao() {
     try {
-      window.localStorage.setItem(CHAVE_TESTE, "1");
+      gravarComFolga(CHAVE_TESTE, "1");
       window.localStorage.removeItem(CHAVE_TESTE);
       return true;
     } catch (falha) {
@@ -187,9 +245,10 @@ window.SAVEPOINT.armazenamento = (function () {
     }
   }
 
-  function carregar(semente) {
-    function comExemplos(situacao, podeGravar) {
-      return { situacao: situacao, jogos: validar(semente.jogos).jogos, descartados: 0, podeGravar: podeGravar };
+  // Coleção nunca gravada, ilegível, de versão futura ou sem acesso: lista vazia.
+  function carregar() {
+    function vazia(situacao, podeGravar) {
+      return { situacao: situacao, jogos: [], descartados: 0, exemplosRemovidos: 0, podeGravar: podeGravar };
     }
 
     var texto;
@@ -197,34 +256,34 @@ window.SAVEPOINT.armazenamento = (function () {
       // Ler vem antes de testar a gravação: com o disco cheio os dados ainda aparecem.
       texto = window.localStorage.getItem(CHAVE);
     } catch (falha) {
-      return comExemplos("indisponivel", false);
+      return vazia("indisponivel", false);
     }
     var podeGravar = testarGravacao();
 
     if (texto === null) {
-      return comExemplos("novo", podeGravar);
+      return vazia("novo", podeGravar);
     }
     var lido = interpretar(texto);
     if (!lido) {
-      return comExemplos("ilegivel", podeGravar);
+      return vazia("ilegivel", podeGravar);
     }
     if (lido.situacao === "futuro") {
-      return comExemplos("futuro", podeGravar);
+      return vazia("futuro", podeGravar);
     }
     lido.podeGravar = podeGravar;
     return lido;
   }
 
-  function formatoAntigo() {
+  function versaoGravada() {
     var texto = window.localStorage.getItem(CHAVE);
     if (texto === null) {
-      return false;
+      return null;
     }
     try {
       var versao = JSON.parse(texto).versao;
-      return versao === 1 || versao === 2 || versao === 3;
+      return typeof versao === "number" ? versao : null;
     } catch (falha) {
-      return false;
+      return null;
     }
   }
 
@@ -249,17 +308,17 @@ window.SAVEPOINT.armazenamento = (function () {
 
   function salvar(jogos) {
     try {
-      // Antes da primeira gravação no formato atual, guarda o texto antigo numa chave datada.
-      // Sem a cópia, nada é sobrescrito.
-      if (formatoAntigo() && !jaCopiado() && !guardarBackup(CHAVE_BACKUP + ":" + new Date().toISOString())) {
+      var versao = versaoGravada();
+      // Dados de uma versão mais nova nunca são substituídos.
+      if (versao > VERSAO) {
         return false;
       }
-      window.localStorage.setItem(CHAVE, JSON.stringify({
-        versao: VERSAO,
-        jogos: jogos.map(function (jogo) {
-          return copiar(jogo, jogo.titulo);
-        })
-      }));
+      // Antes da primeira gravação no formato atual, guarda o texto antigo numa chave datada.
+      // Sem a cópia, nada é sobrescrito.
+      if (versao !== null && versao < VERSAO && !jaCopiado() && !guardarBackup(CHAVE_BACKUP + ":" + new Date().toISOString())) {
+        return false;
+      }
+      gravarComFolga(CHAVE, JSON.stringify({ versao: VERSAO, jogos: jogos.map(copiarJogo) }));
       return true;
     } catch (falha) {
       return false;
@@ -296,7 +355,7 @@ window.SAVEPOINT.armazenamento = (function () {
     try {
       var texto = window.localStorage.getItem(CHAVE);
       if (texto !== null) {
-        window.localStorage.setItem(chaveLivre(preferida, texto), texto);
+        gravarComFolga(chaveLivre(preferida, texto), texto);
       }
       return true;
     } catch (falha) {
@@ -362,7 +421,7 @@ window.SAVEPOINT.armazenamento = (function () {
 
   function salvarPerfil(perfil) {
     try {
-      window.localStorage.setItem(CHAVE_PERFIL, JSON.stringify({ versao: VERSAO_PERFIL, nome: perfil.nome, foto: perfil.foto }));
+      gravarComFolga(CHAVE_PERFIL, JSON.stringify({ versao: VERSAO_PERFIL, nome: perfil.nome, foto: perfil.foto }));
       return true;
     } catch (falha) {
       return false;
@@ -399,7 +458,7 @@ window.SAVEPOINT.armazenamento = (function () {
         contador += 1;
         id = "c-" + Date.now().toString(36) + "-" + contador;
       } while (window.localStorage.getItem(PREFIXO_CAPA + id) !== null);
-      window.localStorage.setItem(PREFIXO_CAPA + id, url);
+      gravarComFolga(PREFIXO_CAPA + id, url);
       return { id: id };
     } catch (falha) {
       return { erro: "espaco" };
@@ -417,8 +476,15 @@ window.SAVEPOINT.armazenamento = (function () {
     }
   }
 
+  // O id da capa começa pela hora em que ela foi criada ("c-<hora em base 36>-...").
+  function capaRecente(chave) {
+    var criada = parseInt(chave.slice(PREFIXO_CAPA.length).split("-")[1], 36);
+    return Math.abs(Date.now() - criada) < PRAZO_CAPA_RECENTE_MS;
+  }
+
   // Apaga as capas sem jogo. Com a coleção ilegível ou de versão futura, não toca em nada.
-  function varrerCapas() {
+  // "pouparRecentes": na abertura, outra aba pode ter gravado uma capa e ainda não a coleção.
+  function varrerCapas(pouparRecentes) {
     try {
       var texto = window.localStorage.getItem(CHAVE);
       var usadas = Object.create(null);
@@ -435,7 +501,7 @@ window.SAVEPOINT.armazenamento = (function () {
         });
       }
       chaves(PREFIXO_CAPA).forEach(function (chave) {
-        if (!usadas[chave]) {
+        if (!usadas[chave] && !(pouparRecentes && capaRecente(chave))) {
           window.localStorage.removeItem(chave);
         }
       });
@@ -564,6 +630,8 @@ window.SAVEPOINT.armazenamento = (function () {
     normalizarTitulo: normalizarTitulo,
     novoId: novoId,
     carregar: carregar,
+    copiarJogo: copiarJogo,
+    gravarComFolga: gravarComFolga,
     salvar: salvar,
     destinoBackup: destinoBackup,
     guardarBackup: guardarBackup

@@ -1,13 +1,6 @@
 (function () {
   "use strict";
 
-  // Lista permitida de capas. Qualquer outro id usa a capa padrão.
-  var CAPAS = {
-    "dark-souls-3": "capa--dark-souls-3",
-    "bloodborne": "capa--bloodborne",
-    "sekiro": "capa--sekiro"
-  };
-
   var AVATAR_PADRAO = "img/avatar.svg";
 
   var ERROS_FOTO = {
@@ -57,6 +50,11 @@
   var MIN_BUSCA = 3;
   var TEMPO_IMAGEM_MS = 8000;
 
+  var TEMPO_SUCESSO_MS = 4000;
+  var VISTAS = ["inicio", "jogos", "tierlist"];
+  var TITULOS_DAS_VISTAS = { inicio: "perfil-nome", jogos: "titulo-jogos", tierlist: "titulo-tierlist" };
+  var ERRO_NOTA = "Use de 0 a 5, com uma casa. Ex.: 4,2.";
+
   // Depois de remover, o próximo card sobe para o mesmo lugar: um duplo clique logo em seguida
   // cairia no botão dele e abriria outro confirm().
   var BLOQUEIO_APOS_REMOVER_MS = 500;
@@ -69,10 +67,12 @@
     capas: "O arquivo tem mais de 150 capas. Nada foi alterado.",
     abrir: "Não foi possível abrir o arquivo. Nada foi alterado.",
     leitura: "Os dados salvos neste navegador não puderam ser lidos. Nada foi alterado.",
+    mudou: "Os dados mudaram depois da cópia; nada foi alterado. Baixe ou compartilhe uma nova cópia.",
     espaco: "Não coube no espaço do navegador; nada foi alterado. Libere espaço removendo jogos ou capas e tente de novo."
   };
 
   var armazenamento;
+  var regras;
   var transferencia;
   var backup = null; // estado da janela "Backup"; um objeto novo a cada abertura
   var dados;
@@ -93,8 +93,13 @@
   var testandoChave = false;
   var trocandoChave = false;
   var ocupado = false; // há uma ação confirmada esperando para ser executada
-  var bloqueadoAte = 0; // até quando Remover e Restaurar ignoram cliques
+  var bloqueadoAte = 0; // até quando Remover, Importar e "Começar coleção vazia" ignoram cliques
   var idNaJanela = null; // jogo aberto na janela "Editar jogo"
+  var acaoDeOrigem = "abrir"; // o botão que abriu a janela, para o foco voltar a ele
+  var filtro = ""; // status mostrado na aba Jogos; "" é "Todos". Não é gravado.
+  var convite = false; // a troca de aba veio de "Adicionar um jogo"
+  var notaDigitada = false; // há texto no campo de nota que ainda não foi aplicado
+  var relogios = {}; // temporizadores dos avisos de sucesso, por id
 
   function tem(mapa, chave) {
     return Object.prototype.hasOwnProperty.call(mapa, chave);
@@ -157,36 +162,24 @@
     mostrarFoto("perfil-avatar", perfil.foto);
     elemento("perfil-nome").textContent = perfil.nome;
 
-    var jogos = estado.jogos;
-    var finalizados = contar(jogos, "finalizado");
-    var abandonados = contar(jogos, "abandonado");
-    elemento("perfil-contadores").replaceChildren.apply(elemento("perfil-contadores"), [
-      [finalizados, finalizados === 1 ? "finalizado" : "finalizados"],
-      [contar(jogos, "em-andamento"), "em andamento"],
-      [contar(jogos, "quero-jogar"), "quero jogar"],
-      [abandonados, abandonados === 1 ? "abandonado" : "abandonados"],
-      [jogos.length, jogos.length === 1 ? "jogo no total" : "jogos no total"]
-    ].map(function (par) {
-      // O espaço é um texto real: o contador continua sendo lido como "3 finalizados".
-      var item = criar("li", "contadores__item");
-      item.appendChild(criar("span", "contadores__numero", String(par[0])));
-      item.appendChild(document.createTextNode(" "));
-      var nomeContador = criar("span", "contadores__rotulo", par[1]);
-      // Na tela o último diz só "total"; o resto continua no texto, para o leitor de tela.
-      var total = /^(jogos? no )total$/.exec(par[1]);
-      if (total) {
-        nomeContador.replaceChildren(criar("span", "so-leitor", total[1]), document.createTextNode("total"));
-      }
-      item.appendChild(nomeContador);
-      return item;
-    }));
-
     elemento("editar-perfil").disabled = !perfil.podeGravar;
     elemento("perfil").hidden = false;
   }
 
-  function mensagemPerfil(texto) {
-    elemento("mensagem-perfil").textContent = texto;
+  // Escreve um aviso. "some": é um aviso de sucesso e sai sozinho; erros ficam.
+  function escrever(id, texto, some) {
+    clearTimeout(relogios[id]);
+    elemento(id).textContent = texto;
+    if (some && texto) {
+      relogios[id] = setTimeout(function () {
+        elemento(id).textContent = "";
+      }, TEMPO_SUCESSO_MS);
+    }
+  }
+
+  // Fica fora das abas: aparece em qualquer uma.
+  function mensagemPerfil(texto, some) {
+    escrever("mensagem-perfil", texto, some);
   }
 
   // Relê o perfil antes de alterar, para não apagar o que outra aba gravou.
@@ -282,7 +275,7 @@
       return;
     }
     fecharEditor();
-    mensagemPerfil("Perfil atualizado.");
+    mensagemPerfil("Perfil atualizado.", true);
   }
 
   function escolherArquivo() {
@@ -336,15 +329,16 @@
   }
 
   function faixaDaNota(nota) {
-    if (nota === 10) {
+    if (nota === 5) {
       return 4;
     }
-    return nota >= 7 ? 3 : nota >= 4 ? 2 : 1;
+    return nota >= 3.5 ? 3 : nota >= 2 ? 2 : 1;
   }
 
-  function criarCapa(jogo) {
-    var capa = criar("div", "capa");
-    capa.classList.add(tem(CAPAS, jogo.id) ? CAPAS[jogo.id] : "capa--padrao");
+  // "tag": dentro de botão a capa é um span.
+  function criarCapa(jogo, tag) {
+    var capa = criar(tag || "div", "capa");
+    capa.classList.add("capa--padrao");
     var url = jogo.capa ? armazenamento.lerCapa(jogo.capa) : null;
     if (url) {
       var imagem = criar("img", "capa__imagem");
@@ -368,7 +362,7 @@
 
     var estrela = criar("span", "", "★ ");
     estrela.setAttribute("aria-hidden", "true");
-    var nota = criar("span", jogo.nota === null ? "meta__sem-nota" : "meta__nota", jogo.nota === null ? "Sem nota" : String(jogo.nota));
+    var nota = criar("span", jogo.nota === null ? "meta__sem-nota" : "meta__nota", regras.formatarNota(jogo.nota));
     if (jogo.nota !== null) {
       nota.insertBefore(estrela, nota.firstChild);
     }
@@ -384,7 +378,7 @@
     var texto = criar("div", "card__texto");
     texto.appendChild(titulo);
     texto.appendChild(meta);
-    texto.appendChild(criar("p", "nota so-leitor", jogo.nota === null ? "Sem nota" : "Nota: " + jogo.nota + " de 10"));
+    texto.appendChild(criar("p", "nota so-leitor", jogo.nota === null ? "Sem nota" : "Nota: " + regras.formatarNota(jogo.nota) + " de 5"));
 
     var abrir = criar("button", "card__abrir");
     abrir.type = "button";
@@ -410,17 +404,95 @@
     return elemento("editar-jogo").querySelector('select[data-acao="' + campo + '"]');
   }
 
-  function preencherNota(select) {
-    ["", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(function (valor) {
-      var opcao = criar("option", "", valor === "" ? "Sem nota" : String(valor));
-      opcao.value = String(valor);
+  // A primeira opção, "Automática (X)", tem o texto acertado a cada jogo.
+  function preencherTier(select) {
+    [""].concat(regras.TIERS.map(function (tier) {
+      return tier.valor;
+    })).forEach(function (valor) {
+      var opcao = criar("option", "", valor || "Automática");
+      opcao.value = valor;
       select.appendChild(opcao);
     });
+  }
+
+  function campoNota() {
+    return elemento("editar-jogo").querySelector('input[data-acao="nota"]');
+  }
+
+  function textoDaNota(nota) {
+    return nota === null ? "" : regras.formatarNota(nota);
+  }
+
+  // Só desenho: cinco estrelas com o preenchimento proporcional à nota.
+  function estrelas(nota) {
+    var caixa = criar("span", "estrelas", "★★★★★");
+    caixa.setAttribute("aria-hidden", "true");
+    var cheias = criar("span", "estrelas__cheias", "★★★★★");
+    cheias.style.width = (nota === null ? 0 : nota * 20) + "%";
+    caixa.appendChild(cheias);
+    return caixa;
+  }
+
+  function erroDaNota(texto) {
+    elemento("erro-nota").textContent = texto;
+    if (texto) {
+      campoNota().setAttribute("aria-invalid", "true");
+    } else {
+      campoNota().removeAttribute("aria-invalid");
+    }
+  }
+
+  // Aplica o que está no campo. false: o texto é inválido e continua lá, com o erro.
+  function aplicarNota() {
+    if (!notaDigitada || idNaJanela === null || !elemento("editar-jogo").open) {
+      return true;
+    }
+    var nota = regras.lerNota(campoNota().value);
+    if (nota === undefined) {
+      erroDaNota(ERRO_NOTA);
+      return false;
+    }
+    definirNota(nota);
+    return true;
+  }
+
+  function definirNota(nota) {
+    var jogo = estado.jogos[posicaoDe(idNaJanela)];
+    notaDigitada = false;
+    erroDaNota("");
+    // A mesma nota não é gravada de novo (a data de atualização não muda).
+    if (jogo && jogo.nota === nota) {
+      campoNota().value = textoDaNota(nota);
+      return;
+    }
+    mudarJogo(idNaJanela, "nota", nota);
+    var depois = estado.jogos[posicaoDe(idNaJanela)];
+    if (depois) {
+      elemento("anuncio-nota").textContent = depois.nota === null ? "Sem nota" : "Nota " + regras.formatarNota(depois.nota) + " de 5";
+    }
+  }
+
+  // Botões − e +, de 0,1 em 0,1. Contas em décimos, sem erro de ponto flutuante.
+  function passoDaNota(passo) {
+    var jogo = estado.jogos[posicaoDe(idNaJanela)];
+    if (!jogo) {
+      return;
+    }
+    var digitada = notaDigitada ? regras.lerNota(campoNota().value) : jogo.nota;
+    // Texto inválido não é descartado em silêncio: fica no campo, com o erro.
+    if (digitada === undefined) {
+      erroDaNota(ERRO_NOTA);
+      return;
+    }
+    var base = digitada;
+    var decimos = Math.min(50, Math.max(0, Math.round((base || 0) * 10) + passo));
+    definirNota(decimos / 10);
   }
 
   // Fecha sem devolver o foco ao card: quem chama decide para onde ele vai.
   function descartarJanela() {
     idNaJanela = null;
+    notaDigitada = false;
     elemento("editar-jogo").close();
   }
 
@@ -432,7 +504,7 @@
     var jogo = estado.jogos[posicaoDe(idNaJanela)];
     if (!jogo) {
       descartarJanela();
-      elemento("titulo-jogos").focus();
+      focarTitulo();
       return;
     }
     var editavel = podeEditar();
@@ -441,16 +513,28 @@
     elemento("jogo-capa").replaceChildren(capa);
     elemento("jogo-titulo").textContent = jogo.titulo;
 
-    ["status", "nota"].forEach(function (campo) {
-      var select = seletorDaJanela(campo);
-      var rotulo = elemento("rotulo-jogo-" + campo);
-      select.id = campo + "-" + jogo.id;
-      select.setAttribute("data-id", jogo.id);
-      select.value = jogo[campo] === null ? "" : String(jogo[campo]);
-      select.disabled = !editavel;
-      rotulo.htmlFor = select.id;
+    var status = seletorDaJanela("status");
+    var tier = seletorDaJanela("tier");
+    var nota = campoNota();
+    [["status", status], ["tier", tier], ["nota", nota]].forEach(function (par) {
+      var rotulo = elemento("rotulo-jogo-" + par[0]);
+      par[1].id = par[0] + "-" + jogo.id;
+      par[1].setAttribute("data-id", jogo.id);
+      par[1].disabled = !editavel;
+      rotulo.htmlFor = par[1].id;
       rotulo.querySelector("span").textContent = " de " + jogo.titulo;
     });
+    status.value = jogo.status;
+    tier.options[0].textContent = "Automática (" + (regras.tierDe({ nota: jogo.nota }) || "Sem nota") + ")";
+    tier.value = jogo.tierManual || "";
+    // Outra aba pode redesenhar no meio da digitação: o texto que está sendo escrito fica.
+    if (!notaDigitada && nota.value !== textoDaNota(jogo.nota)) {
+      nota.value = textoDaNota(jogo.nota);
+    }
+    janela.querySelectorAll("[data-passo], #limpar-nota").forEach(function (botao) {
+      botao.disabled = !editavel;
+    });
+    elemento("estrelas-jogo").replaceChildren(estrelas(jogo.nota));
 
     // A seção do comentário só existe quando há comentário.
     var anterior = janela.querySelector(".comentario");
@@ -481,18 +565,22 @@
     }
   }
 
-  function abrirJogo(id) {
+  function abrirJogo(id, acao) {
     if (ocupado || posicaoDe(id) < 0) {
       return;
     }
     var janela = elemento("editar-jogo");
     idNaJanela = id;
+    acaoDeOrigem = acao || "abrir";
+    notaDigitada = false;
+    erroDaNota("");
+    elemento("anuncio-nota").textContent = "";
     elemento("mensagem-jogo").textContent = "";
     janela.showModal();
     atualizarJanela();
     janela.scrollTop = 0;
-    var status = seletorDaJanela("status");
-    (status.disabled ? elemento("pronto-jogo") : status).focus({ preventScroll: true });
+    var primeiro = seletorDaJanela(vistaAtual() === "tierlist" ? "tier" : "status");
+    (primeiro.disabled ? elemento("pronto-jogo") : primeiro).focus({ preventScroll: true });
   }
 
   // Esc, Pronto e ✕: o foco volta ao card do jogo.
@@ -502,8 +590,9 @@
       return;
     }
     idNaJanela = null;
-    if (!focarControle("abrir", id)) {
-      elemento("titulo-jogos").focus();
+    notaDigitada = false;
+    if (!focarControle(acaoDeOrigem, id) && !focarControle("abrir", id)) {
+      focarTitulo();
     }
   }
 
@@ -514,14 +603,20 @@
     caixa.hidden = !mensagem;
   }
 
+  // Erro de montagem da página: precisa aparecer fora das abas, que podem estar escondidas.
+  function falhaGeral(mensagem) {
+    elemento("aviso").appendChild(criar("p", "estado estado--erro", mensagem));
+  }
+
   function textosDeAviso() {
     var avisos = [];
     if (estado.situacao === "ilegivel") {
-      avisos.push("Não foi possível ler os jogos salvos neste navegador. Eles não foram alterados. Os exemplos abaixo são só para leitura; use “Restaurar exemplos” para recomeçar.");
+      avisos.push("Não foi possível ler os jogos salvos neste navegador. Eles não foram alterados e a coleção está só para leitura." +
+        (estado.podeGravar ? " Para recomeçar, use “Começar coleção vazia”." : ""));
     } else if (estado.situacao === "futuro") {
-      avisos.push("Os jogos salvos vêm de uma versão mais nova do SAVEPOINT. Eles não foram alterados. Os exemplos abaixo são só para leitura; use a versão mais nova para ver a sua coleção.");
+      avisos.push("Os jogos salvos vêm de uma versão mais nova do SAVEPOINT. Eles não foram alterados. Recarregue a página para usar a versão mais nova.");
     } else if (estado.situacao === "indisponivel") {
-      avisos.push("O navegador não permite acessar o armazenamento local. Os exemplos abaixo são só para leitura e nada será salvo.");
+      avisos.push("O navegador não permite acessar o armazenamento local. A página está só para leitura e nada será salvo.");
     }
     if (!estado.podeGravar && estado.situacao !== "indisponivel") {
       avisos.push("Não é possível gravar neste navegador. A página está em modo somente leitura.");
@@ -553,10 +648,141 @@
     }
   }
 
+  // ---------- Abas e filtros ----------
+
+  function vistaAtual() {
+    var nome = window.location.hash.slice(1);
+    return VISTAS.indexOf(nome) >= 0 ? nome : VISTAS[0];
+  }
+
+  function focarTitulo() {
+    elemento(TITULOS_DAS_VISTAS[vistaAtual()]).focus();
+  }
+
+  function visiveis() {
+    return estado.jogos.filter(function (jogo) {
+      return !filtro || jogo.status === filtro;
+    });
+  }
+
+  // Os botões são criados uma vez só: redesenhar não tira o foco deles.
+  function criarFiltros() {
+    [{ valor: "", rotulo: "Todos" }].concat(armazenamento.STATUS).forEach(function (status) {
+      var botao = criar("button", "filtros__botao");
+      botao.type = "button";
+      botao.setAttribute("data-filtro", status.valor);
+      botao.appendChild(criar("span", "", status.rotulo));
+      botao.appendChild(document.createTextNode(" "));
+      botao.appendChild(criar("span", "filtros__conta"));
+      botao.addEventListener("click", function () {
+        filtro = status.valor;
+        renderizar();
+      });
+      elemento("filtros").appendChild(botao);
+    });
+  }
+
+  function montarJogos() {
+    elemento("filtros").querySelectorAll("button").forEach(function (botao) {
+      var valor = botao.getAttribute("data-filtro");
+      botao.setAttribute("aria-pressed", String(valor === filtro));
+      botao.querySelector(".filtros__conta").textContent = String(valor ? contar(estado.jogos, valor) : estado.jogos.length);
+    });
+    var jogos = visiveis();
+    var lista = elemento("lista-jogos");
+    lista.replaceChildren.apply(lista, jogos.map(criarCard));
+    lista.hidden = jogos.length === 0;
+    if (estado.jogos.length === 0) {
+      mostrarEstado("Nenhum jogo por aqui ainda.", false);
+    } else if (jogos.length === 0) {
+      mostrarEstado("Nenhum jogo com o status “" + rotuloStatus(filtro) + "”.", false);
+    }
+  }
+
+  function ferramentas() {
+    return {
+      criar: criar,
+      criarCapa: function (jogo) {
+        return criarCapa(jogo, "span");
+      },
+      estrelas: estrelas,
+      plural: plural,
+      rotuloStatus: rotuloStatus,
+      editavel: podeEditar()
+    };
+  }
+
+  function temMovido() {
+    return estado.jogos.some(function (jogo) {
+      return jogo.tierManual !== null;
+    });
+  }
+
+  function montarTierList() {
+    window.SAVEPOINT.tierlist.montar(elemento("fileiras"), estado.jogos, ferramentas());
+    elemento("barra-tier").hidden = !temMovido();
+    elemento("voltar-automatico").disabled = !podeEditar();
+    var vazio = elemento("estado-tierlist");
+    vazio.textContent = "Nenhum jogo por aqui ainda. Adicione na aba Jogos.";
+    vazio.hidden = estado.jogos.length > 0;
+  }
+
+  function voltarAoAutomatico() {
+    if (ocupado || !window.confirm("Voltar todos os jogos à fileira automática? As fileiras escolhidas à mão serão perdidas.")) {
+      return;
+    }
+    depoisDoConfirm(function () {
+      mostrarMensagem("");
+      recarregar();
+      if (!podeEditar() || !temMovido()) {
+        return;
+      }
+      if (gravar(estado.jogos.map(function (jogo) {
+        var novo = armazenamento.copiarJogo(jogo);
+        novo.tierManual = null;
+        return novo;
+      }))) {
+        mensagemPerfil("Fileiras de volta ao automático.", true);
+        focarTitulo();
+      }
+    });
+  }
+
+  function aoMudarDeAba() {
+    if (elemento("editar-jogo").open) {
+      descartarJanela();
+    }
+    var ativo = document.activeElement;
+    var adicionar = convite;
+    convite = false;
+    renderizar();
+    window.scrollTo(0, 0);
+    // "Adicionar um jogo" leva direto ao campo do título.
+    if (adicionar && vistaAtual() === "jogos" && !elemento("novo-titulo").disabled) {
+      elemento("novo-titulo").focus();
+    } else if (ativo && ativo !== document.body && !ativo.getClientRects().length) {
+      // O que estava focado ficou na aba escondida: o foco vai para o título da nova.
+      focarTitulo();
+    }
+  }
+
   function renderizar() {
     mostrarEstado("", false);
     montarAvisos();
     montarPerfil();
+
+    var vista = vistaAtual();
+    VISTAS.forEach(function (nome) {
+      elemento("vista-" + nome).hidden = nome !== vista;
+    });
+    document.querySelectorAll(".abas__link").forEach(function (link) {
+      if (link.getAttribute("data-vista") === vista) {
+        link.setAttribute("aria-current", "page");
+      } else {
+        link.removeAttribute("aria-current");
+      }
+    });
+    elemento("comecar-vazia").hidden = !(estado.situacao === "ilegivel" && estado.podeGravar);
 
     var editavel = podeEditar();
     elemento("novo-titulo").disabled = !editavel;
@@ -566,15 +792,14 @@
     if (!editavel) {
       cancelarBusca();
     }
-    elemento("restaurar").disabled = !estado.podeGravar;
-    elemento("restaurar").hidden = false;
     elemento("colecao").hidden = false;
 
-    var lista = elemento("jogos");
-    lista.replaceChildren.apply(lista, estado.jogos.map(criarCard));
-    lista.hidden = estado.jogos.length === 0;
-    if (estado.jogos.length === 0) {
-      mostrarEstado("Nenhum jogo por aqui ainda.", false);
+    if (vista === "inicio") {
+      window.SAVEPOINT.inicio.montar(estado.jogos, ferramentas());
+    } else if (vista === "jogos") {
+      montarJogos();
+    } else if (vista === "tierlist") {
+      montarTierList();
     }
     atualizarJanela();
     montarBackup();
@@ -592,7 +817,7 @@
   }
 
   function focarControle(acao, id) {
-    var controles = elemento("jogos").querySelectorAll('[data-acao="' + acao + '"]');
+    var controles = elemento("vista-" + vistaAtual()).querySelectorAll('[data-acao="' + acao + '"]');
     for (var i = 0; i < controles.length; i += 1) {
       if (controles[i].getAttribute("data-id") === id) {
         controles[i].focus();
@@ -602,17 +827,19 @@
     return false;
   }
 
-  function mostrarMensagem(texto) {
-    elemento("mensagem").textContent = texto;
+  function mostrarMensagem(texto, some) {
+    escrever("mensagem", texto, some);
     // Com a janela do jogo aberta, a mensagem também aparece nela.
     if (elemento("editar-jogo").open) {
-      elemento("mensagem-jogo").textContent = texto;
+      escrever("mensagem-jogo", texto, some);
+    } else if (texto && vistaAtual() !== "jogos") {
+      mensagemPerfil(texto, some); // o aviso da aba Jogos está escondido
     }
   }
 
   // Outra aba pode ter mudado a coleção: relê antes de calcular qualquer alteração.
   function recarregar() {
-    estado = armazenamento.carregar(dados);
+    estado = armazenamento.carregar();
     renderizar();
   }
 
@@ -631,7 +858,7 @@
       if (podeEditar()) {
         mostrarMensagem("Este jogo já foi removido em outra aba.");
       }
-      elemento("titulo-jogos").focus();
+      focarTitulo();
     }
     return posicao;
   }
@@ -652,10 +879,6 @@
     }, 0);
   }
 
-  function copiarJogo(jogo) {
-    return { id: jogo.id, titulo: jogo.titulo, status: jogo.status, nota: jogo.nota, comentario: jogo.comentario, capa: jogo.capa || null };
-  }
-
   // Só apaga a capa que nenhum jogo da lista atual usa mais.
   function descartarCapa(id) {
     var emUso = estado.jogos.some(function (jogo) {
@@ -666,7 +889,7 @@
     }
   }
 
-  // Muda só um campo ("status" ou "nota") do jogo, sobre a coleção relida.
+  // Muda só um campo ("status", "nota" ou "tierManual") do jogo, sobre a coleção relida.
   function mudarJogo(id, campo, valor) {
     if (ocupado) {
       return;
@@ -678,13 +901,17 @@
       if (jogo.id !== id) {
         return jogo;
       }
-      var novo = copiarJogo(jogo);
+      var novo = armazenamento.copiarJogo(jogo);
       novo[campo] = valor;
+      // Escolher a fileira não é atividade: a data não muda.
+      if (campo !== "tierManual") {
+        novo.atualizadoEm = new Date().toISOString();
+      }
       return novo;
     }));
-    // O foco fica no select que mudou (quem usa mouse ou teclado já está nele).
-    if (idNaJanela === id) {
-      seletorDaJanela(campo).focus();
+    // O foco fica no select que mudou. A nota não puxa o foco: Tab também a aplica.
+    if (idNaJanela === id && campo !== "nota") {
+      seletorDaJanela(campo === "tierManual" ? "tier" : campo).focus();
     }
   }
 
@@ -711,6 +938,9 @@
       return;
     }
     var capaRemovida = estado.jogos[posicao].capa;
+    var posicaoNaTela = Math.max(0, visiveis().map(function (jogo) {
+      return jogo.id;
+    }).indexOf(id));
     var restantes = estado.jogos.filter(function (jogo) {
       return jogo.id !== id;
     });
@@ -721,9 +951,10 @@
       return;
     }
     descartarCapa(capaRemovida);
-    var proximo = restantes[posicao] || restantes[posicao - 1];
+    var naTela = visiveis();
+    var proximo = naTela[posicaoNaTela] || naTela[posicaoNaTela - 1];
     if (!proximo || !focarControle("abrir", proximo.id)) {
-      elemento("titulo-jogos").focus();
+      focarTitulo();
     }
   }
 
@@ -785,7 +1016,7 @@
   }
 
   function concluirAdicao(titulo, status, capa) {
-    var jogo = { id: armazenamento.novoId(estado.jogos), titulo: titulo, status: status, nota: null, comentario: null, capa: null };
+    var jogo = { id: armazenamento.novoId(estado.jogos), titulo: titulo, status: status, nota: null, comentario: null, capa: null, atualizadoEm: new Date().toISOString(), tierManual: null };
     var motivo = capa.aviso || "";
     // A capa é gravada antes da coleção; se não couber, só ela falha.
     if (capa.url) {
@@ -796,6 +1027,7 @@
         motivo = ERROS_GRAVAR_CAPA[gravada.erro];
       }
     }
+    filtro = ""; // o jogo novo precisa aparecer
     var salvou = gravar(estado.jogos.concat(jogo));
     if (!salvou && jogo.capa) {
       armazenamento.apagarCapa(jogo.capa);
@@ -898,13 +1130,13 @@
         if (jogo.id !== id) {
           return jogo;
         }
-        var novo = copiarJogo(jogo);
+        var novo = armazenamento.copiarJogo(jogo);
         novo.capa = gravada.id;
         return novo;
       }));
       if (salvou) {
         descartarCapa(anterior);
-        mostrarMensagem("Capa trocada.");
+        mostrarMensagem("Capa trocada.", true);
       } else {
         armazenamento.apagarCapa(gravada.id);
       }
@@ -1151,8 +1383,8 @@
     elemento("abrir-rawg").focus();
   }
 
-  function mensagemChave(texto) {
-    elemento("mensagem-chave").textContent = texto;
+  function mensagemChave(texto, some) {
+    escrever("mensagem-chave", texto, some);
   }
 
   function atualizarUso() {
@@ -1185,7 +1417,7 @@
     campo.value = "";
     trocandoChave = false;
     montarChave();
-    mensagemChave("Chave salva neste navegador.");
+    mensagemChave("Chave salva neste navegador.", true);
     elemento("testar-chave").focus();
   }
 
@@ -1213,7 +1445,7 @@
       cancelarBusca();
       trocandoChave = false;
       montarChave();
-      mensagemChave(apagou ? "Chave apagada." : "Não foi possível apagar a chave.");
+      mensagemChave(apagou ? "Chave apagada." : "Não foi possível apagar a chave.", apagou);
       if (apagou) {
         elemento("campo-chave").focus();
       }
@@ -1231,7 +1463,7 @@
     rawg.testar().then(function (resultado) {
       testandoChave = false;
       montarChave();
-      mensagemChave(RESULTADOS_TESTE[resultado]);
+      mensagemChave(RESULTADOS_TESTE[resultado], resultado === "ok");
       if (document.activeElement === document.body) {
         botao.focus();
       }
@@ -1240,8 +1472,8 @@
 
   // ---------- Janela "Backup" ----------
 
-  function mensagemBackup(texto) {
-    elemento("mensagem-backup").textContent = texto;
+  function mensagemBackup(texto, some) {
+    escrever("mensagem-backup", texto, some);
   }
 
   function arquivoJson(texto, nome) {
@@ -1300,13 +1532,14 @@
     }
   }
 
-  function liberarImportacao(minha, texto) {
+  function liberarImportacao(minha, saida, texto) {
     if (backup !== minha) {
       return;
     }
     minha.copiou = true;
+    minha.conteudo = saida.conteudo; // conferido de novo depois da confirmação
     montarBackup();
-    mensagemBackup(texto);
+    mensagemBackup(texto, true);
   }
 
   function baixarCopia() {
@@ -1325,7 +1558,7 @@
     setTimeout(function () {
       URL.revokeObjectURL(endereco);
     }, 60000);
-    liberarImportacao(backup, "Cópia gerada: " + saida.nome + ". Confira se o arquivo foi salvo.");
+    liberarImportacao(backup, saida, "Cópia gerada: " + saida.nome + ". Confira se o arquivo foi salvo.");
   }
 
   function compartilharCopia() {
@@ -1343,7 +1576,7 @@
     }
     try {
       navigator.share({ files: [arquivoJson(saida.texto, saida.nome)] }).then(function () {
-        liberarImportacao(minha, "Cópia compartilhada: " + saida.nome + ".");
+        liberarImportacao(minha, saida, "Cópia compartilhada: " + saida.nome + ".");
       }, falhou);
     } catch (erro) {
       falhou(erro);
@@ -1356,6 +1589,10 @@
     }
     mensagemBackup("");
     elemento("campo-importar").click();
+  }
+
+  function textoDosExemplos(quantidade) {
+    return plural(quantidade, "exemplo removido", "exemplos removidos") + ".";
   }
 
   function resumoDaImportacao(analise) {
@@ -1372,6 +1609,9 @@
     }
     if (analise.semCapa) {
       linhas.push(plural(analise.semCapa, "jogo ficará sem capa", "jogos ficarão sem capa") + " (imagem ausente ou inválida).");
+    }
+    if (analise.exemplosRemovidos) {
+      linhas.push(textoDosExemplos(analise.exemplosRemovidos));
     }
     linhas.push("", "A coleção atual (" + plural(estado.jogos.length, "jogo", "jogos") + ") será substituída.");
     return linhas.join("\n");
@@ -1419,75 +1659,71 @@
       elemento("importar").focus();
       return;
     }
+    var copia = minha.conteudo;
     depoisDoConfirm(function () {
       try {
-        concluirImportacao(analise);
+        concluirImportacao(analise, copia);
       } finally {
         bloqueadoAte = Date.now() + BLOQUEIO_APOS_REMOVER_MS;
       }
     });
   }
 
-  function concluirImportacao(analise) {
+  function concluirImportacao(analise, copia) {
     mostrarMensagem("");
     recarregar();
     if (!podeEditar()) {
       return;
     }
-    var resultado = transferencia.aplicar(analise);
+    var resultado = transferencia.aplicar(analise, copia);
     recarregarPerfil();
     recarregar();
     mensagemBackup(resultado.erro ? ERROS_ARQUIVO[resultado.erro]
       : "Coleção importada: " + plural(estado.jogos.length, "jogo", "jogos") + "." +
-        (resultado.perfilMantido ? " O perfil atual foi mantido: ele é de uma versão mais nova." : ""));
-    if (!resultado.erro) {
+        (analise.exemplosRemovidos ? " " + textoDosExemplos(analise.exemplosRemovidos) : "") +
+        (resultado.perfilMantido ? " O perfil atual foi mantido: ele é de uma versão mais nova." : ""), !resultado.erro);
+    var pedirCopia = !resultado.erro || resultado.erro === "mudou";
+    if (pedirCopia) {
       exigirNovaCopia();
     }
     if (elemento("backup").open) {
-      // Depois de importar, "Importar" fica desativado: o foco vai para o passo seguinte.
-      elemento(resultado.erro ? "importar" : "exportar").focus();
+      // Sem cópia atual, "Importar" fica desativado: o foco vai para o passo seguinte.
+      elemento(pedirCopia ? "exportar" : "importar").focus();
     }
   }
 
-  function dadosRuins() {
-    return estado.situacao === "ilegivel" || estado.situacao === "futuro";
-  }
+  // ---------- "Começar coleção vazia" (só para dados ilegíveis) ----------
 
-  function restaurar() {
+  function comecarVazia() {
     if (ocupado || Date.now() < bloqueadoAte) {
       return;
     }
     var chaveBackup = armazenamento.destinoBackup();
-    var pergunta = "Restaurar os exemplos? A lista atual será substituída.";
-    if (dadosRuins()) {
-      pergunta += " Antes disso, o que está salvo hoje será copiado para \"" + chaveBackup + "\".";
-    }
-    if (!window.confirm(pergunta)) {
+    if (!window.confirm("Começar uma coleção vazia? Não dá para desfazer, e as capas guardadas serão apagadas. " +
+      "Antes disso, o texto salvo hoje será copiado para \"" + chaveBackup + "\".")) {
       return;
     }
     depoisDoConfirm(function () {
-      concluirRestauracao(chaveBackup);
+      concluirColecaoVazia(chaveBackup);
     });
   }
 
-  function concluirRestauracao(chaveBackup) {
+  function concluirColecaoVazia(chaveBackup) {
     mostrarMensagem("");
     recarregar();
-    if (!estado.podeGravar) {
+    // Outra aba pode já ter resolvido: dados legíveis ou de versão mais nova não são substituídos.
+    if (!estado.podeGravar || estado.situacao !== "ilegivel") {
       return;
     }
-    // Com dados ruins, a tela mostra os exemplos: as capas antigas não são conhecidas aqui.
-    var antigas = dadosRuins() ? [] : estado.jogos.map(function (jogo) {
-      return jogo.capa;
-    });
     // Sem a cópia de segurança, nada é sobrescrito.
-    if (dadosRuins() && !armazenamento.guardarBackup(chaveBackup)) {
+    if (!armazenamento.guardarBackup(chaveBackup)) {
       estado.falhaBackup = true;
       renderizar();
       return;
     }
-    if (gravar(dados.jogos)) {
-      antigas.forEach(descartarCapa);
+    if (gravar([])) {
+      armazenamento.varrerCapas();
+      focarTitulo();
     }
   }
 
@@ -1520,7 +1756,7 @@
 
     // Com a janela aberta, o renderizar já a atualizou (ou fechou).
     if (!naJanela && id && !focarControle(acao, id)) {
-      elemento("titulo-jogos").focus();
+      focarTitulo();
     }
   }
 
@@ -1528,15 +1764,18 @@
     dados = window.SAVEPOINT && window.SAVEPOINT.dados;
     armazenamento = window.SAVEPOINT && window.SAVEPOINT.armazenamento;
     rawg = window.SAVEPOINT && window.SAVEPOINT.rawg;
+    regras = window.SAVEPOINT && window.SAVEPOINT.regras;
     transferencia = window.SAVEPOINT && window.SAVEPOINT.transferencia;
-    if (!dados || !dados.perfil || !Array.isArray(dados.jogos) || !armazenamento || !window.SAVEPOINT.foto || !rawg || !transferencia) {
-      mostrarEstado("Não foi possível carregar a página. Confira os arquivos da pasta js.", true);
+    if (!dados || !dados.perfil || !regras || !armazenamento || !window.SAVEPOINT.foto || !rawg || !transferencia) {
+      falhaGeral("Não foi possível carregar a página. Confira os arquivos da pasta js.");
       return;
     }
 
     preencherStatus(elemento("novo-status"));
     elemento("formulario").addEventListener("submit", adicionarJogo);
-    elemento("restaurar").addEventListener("click", restaurar);
+    elemento("comecar-vazia").addEventListener("click", comecarVazia);
+    criarFiltros();
+    window.addEventListener("hashchange", aoMudarDeAba);
     elemento("editar-perfil").addEventListener("click", abrirEditor);
     elemento("formulario-perfil").addEventListener("submit", salvarEdicao);
     elemento("fechar-editor").addEventListener("click", fecharEditor);
@@ -1566,19 +1805,55 @@
     elemento("abrir-rawg").addEventListener("click", abrirConfig);
     elemento("fechar-config").addEventListener("click", fecharConfig);
     elemento("config-rawg").addEventListener("close", devolverFocoDaConfig);
-    elemento("jogos").addEventListener("click", function (evento) {
-      var botao = evento.target.closest('[data-acao="abrir"]');
-      if (botao) {
-        abrirJogo(botao.getAttribute("data-id"));
+    ["lista-jogos", "fileiras"].forEach(function (id) {
+      elemento(id).addEventListener("click", function (evento) {
+        var botao = evento.target.closest('[data-acao="abrir"]');
+        if (botao) {
+          abrirJogo(botao.getAttribute("data-id"));
+        }
+      });
+    });
+    elemento("vista-inicio").addEventListener("click", function (evento) {
+      var botao = evento.target.closest("button[data-acao]");
+      if (botao && botao.getAttribute("data-id")) {
+        abrirJogo(botao.getAttribute("data-id"), botao.getAttribute("data-acao"));
+        return;
+      }
+      // Contagens e convites são links para a aba Jogos; o filtro vale antes de ela ser desenhada.
+      var link = evento.target.closest('a[href="#jogos"]');
+      if (link) {
+        filtro = link.getAttribute("data-filtro") || "";
+        convite = link.hasAttribute("data-convite") && estado.jogos.length === 0;
       }
     });
     preencherStatus(seletorDaJanela("status"));
-    preencherNota(seletorDaJanela("nota"));
+    preencherTier(seletorDaJanela("tier"));
+    seletorDaJanela("tier").addEventListener("change", function () {
+      mudarJogo(idNaJanela, "tierManual", this.value || null);
+    });
+    elemento("voltar-automatico").addEventListener("click", voltarAoAutomatico);
     seletorDaJanela("status").addEventListener("change", function () {
       mudarJogo(idNaJanela, "status", this.value);
     });
-    seletorDaJanela("nota").addEventListener("change", function () {
-      mudarJogo(idNaJanela, "nota", this.value === "" ? null : Number(this.value));
+    campoNota().addEventListener("input", function () {
+      notaDigitada = true;
+      erroDaNota("");
+    });
+    campoNota().addEventListener("change", aplicarNota);
+    campoNota().addEventListener("keydown", function (evento) {
+      if (evento.key === "Enter") {
+        evento.preventDefault();
+        aplicarNota();
+      }
+    });
+    elemento("editar-jogo").querySelectorAll("[data-passo]").forEach(function (botao) {
+      botao.addEventListener("click", function () {
+        passoDaNota(Number(botao.getAttribute("data-passo")));
+      });
+    });
+    elemento("limpar-nota").addEventListener("click", function () {
+      campoNota().value = "";
+      definirNota(null);
     });
     // O foco vai ao botão antes do confirm() ou da escolha de arquivo: há navegadores que não o focam no clique.
     elemento("trocar-capa-jogo").addEventListener("click", function () {
@@ -1589,10 +1864,18 @@
       this.focus();
       removerJogo(idNaJanela);
     });
-    ["pronto-jogo", "fechar-jogo"].forEach(function (id) {
-      elemento(id).addEventListener("click", function () {
+    // Há navegadores que não movem o foco no clique: o texto da nota é aplicado antes de fechar.
+    // "Pronto" não fecha com nota inválida; o ✕ e o Esc descartam o que não foi aplicado.
+    elemento("pronto-jogo").addEventListener("click", function () {
+      if (aplicarNota()) {
         elemento("editar-jogo").close();
-      });
+      } else {
+        campoNota().focus();
+      }
+    });
+    elemento("fechar-jogo").addEventListener("click", function () {
+      aplicarNota();
+      elemento("editar-jogo").close();
     });
     elemento("editar-jogo").addEventListener("close", aoFecharJanela);
     elemento("formulario-chave").addEventListener("submit", salvarChaveDigitada);
@@ -1610,11 +1893,14 @@
     window.addEventListener("storage", sincronizar);
 
     perfil = armazenamento.carregarPerfil(dados);
-    estado = armazenamento.carregar(dados);
+    estado = armazenamento.carregar();
     if (estado.podeGravar) {
-      armazenamento.varrerCapas();
+      armazenamento.varrerCapas(true);
     }
     renderizar();
+    if (estado.exemplosRemovidos) {
+      mensagemPerfil(textoDosExemplos(estado.exemplosRemovidos), true);
+    }
     montarChave();
     elemento("abrir-rawg").hidden = false;
     elemento("abrir-backup").hidden = false;
@@ -1623,7 +1909,7 @@
   try {
     iniciar();
   } catch (falha) {
-    mostrarEstado("Algo deu errado ao montar a página. Recarregue para tentar de novo.", true);
+    falhaGeral("Algo deu errado ao montar a página. Recarregue para tentar de novo.");
     console.error(falha);
   }
 })();

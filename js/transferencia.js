@@ -15,11 +15,11 @@ window.SAVEPOINT.transferencia = (function () {
     return window.localStorage.getItem(chave);
   }
 
-  // Coleção gravada neste navegador (os exemplos, se nada foi gravado). null se não der para ler.
+  // Coleção gravada neste navegador (vazia, se nada foi gravado). null se não der para ler.
   function colecaoAtual() {
     var texto = ler(armazenamento.CHAVE);
     if (texto === null) {
-      return armazenamento.validar(dados.jogos);
+      return armazenamento.validar([]);
     }
     var lido = armazenamento.interpretar(texto);
     return lido && lido.situacao !== "futuro" ? lido : null;
@@ -29,7 +29,8 @@ window.SAVEPOINT.transferencia = (function () {
     return (numero < 10 ? "0" : "") + numero;
   }
 
-  // Só lê o localStorage: exportar não grava nada. Devolve { nome, texto } ou { erro: "leitura" }.
+  // Só lê o localStorage: exportar não grava nada. Devolve { nome, texto, conteudo } ou { erro: "leitura" }.
+  // "conteudo" é o arquivo sem a data: serve para saber se os dados mudaram depois da cópia.
   function exportar() {
     try {
       var colecao = colecaoAtual();
@@ -50,13 +51,15 @@ window.SAVEPOINT.transferencia = (function () {
         ? { versao: armazenamento.VERSAO_PERFIL, nome: lido.nome || dados.perfil.nome, foto: lido.foto }
         : null;
       var agora = new Date();
+      var conteudo = { colecao: { versao: armazenamento.VERSAO, jogos: jogos }, perfil: perfil, capas: capas };
       return {
+        conteudo: JSON.stringify(conteudo),
         nome: "savepoint-" + agora.getFullYear() + "-" + doisDigitos(agora.getMonth() + 1) + "-" + doisDigitos(agora.getDate()) + ".json",
         texto: JSON.stringify({
           formato: FORMATO,
           versaoArquivo: VERSAO_ARQUIVO,
           exportadoEm: agora.toISOString(),
-          colecao: { versao: armazenamento.VERSAO, jogos: jogos },
+          colecao: conteudo.colecao,
           perfil: perfil,
           capas: capas
         })
@@ -129,6 +132,7 @@ window.SAVEPOINT.transferencia = (function () {
         perfil: perfil,
         capas: capas,
         descartados: colecao.descartados,
+        exemplosRemovidos: colecao.exemplosRemovidos,
         semCapa: semCapa,
         exportadoEm: typeof arquivo.exportadoEm === "string" ? arquivo.exportadoEm : ""
       };
@@ -149,20 +153,28 @@ window.SAVEPOINT.transferencia = (function () {
     return chave;
   }
 
-  function chavesDeBackup() {
+  function chavesDeBackup(prefixo) {
     var achadas = [];
     for (var i = 0; i < window.localStorage.length; i += 1) {
       var chave = window.localStorage.key(i);
-      if (chave.indexOf(armazenamento.CHAVE + ":backup") === 0) {
+      if (chave.indexOf(prefixo) === 0) {
         achadas.push(chave);
       }
     }
     return achadas;
   }
 
+  // O mesmo texto não é copiado duas vezes, como no salvar() do armazenamento.
+  function jaCopiado(copias, texto) {
+    return copias.some(function (chave) {
+      return ler(chave) === texto;
+    });
+  }
+
   // Substitui a coleção, o perfil e as capas pelo que "analisar" devolveu.
-  // Devolve { ok: true, perfilMantido } ou { erro: "leitura" | "espaco" }. Com erro, nada muda.
-  function aplicar(analise) {
+  // "copia" é o "conteudo" da cópia que a pessoa baixou: se os dados já não são aqueles, nada é feito.
+  // Devolve { ok: true, perfilMantido } ou { erro: "leitura" | "espaco" | "mudou" }. Com erro, nada muda.
+  function aplicar(analise, copia) {
     var perfilAntes;
     var perfilAtual;
     try {
@@ -174,6 +186,9 @@ window.SAVEPOINT.transferencia = (function () {
     } catch (falha) {
       return { erro: "leitura" };
     }
+    if (copia !== undefined && exportar().conteudo !== copia) {
+      return { erro: "mudou" };
+    }
     // Um perfil de versão futura nunca é sobrescrito.
     var perfilMantido = Boolean(perfilAtual && perfilAtual.situacao === "futuro");
     var trocarPerfil = Boolean(analise.perfil) && !perfilMantido;
@@ -182,18 +197,19 @@ window.SAVEPOINT.transferencia = (function () {
 
     try {
       // 1. Cópias do que existe hoje.
-      var antes = chavesDeBackup();
-      if (!armazenamento.guardarBackup(armazenamento.CHAVE + ":backup:" + new Date().toISOString())) {
+      var prefixo = armazenamento.CHAVE + ":backup";
+      var antes = chavesDeBackup(prefixo);
+      if (!jaCopiado(antes, ler(armazenamento.CHAVE)) && !armazenamento.guardarBackup(prefixo + ":" + new Date().toISOString())) {
         throw new Error("backup");
       }
-      chavesDeBackup().forEach(function (chave) {
+      chavesDeBackup(prefixo).forEach(function (chave) {
         if (antes.indexOf(chave) < 0) {
           criadas.push(chave);
         }
       });
-      if (trocarPerfil && perfilAntes !== null) {
+      if (trocarPerfil && perfilAntes !== null && !jaCopiado(chavesDeBackup(PREFIXO_BACKUP_PERFIL), perfilAntes)) {
         var copia = chaveNovaDeBackupDoPerfil();
-        window.localStorage.setItem(copia, perfilAntes);
+        armazenamento.gravarComFolga(copia, perfilAntes);
         criadas.push(copia);
       }
 
@@ -208,7 +224,7 @@ window.SAVEPOINT.transferencia = (function () {
           tentativa += 1;
           id = "c-" + carimbo + "-i" + indice + "-" + tentativa;
         } while (ler(armazenamento.PREFIXO_CAPA + id) !== null);
-        window.localStorage.setItem(armazenamento.PREFIXO_CAPA + id, analise.capas[antigo]);
+        armazenamento.gravarComFolga(armazenamento.PREFIXO_CAPA + id, analise.capas[antigo]);
         criadas.push(armazenamento.PREFIXO_CAPA + id);
         ids[antigo] = id;
       });
@@ -223,7 +239,9 @@ window.SAVEPOINT.transferencia = (function () {
 
       // 4. Coleção, por último.
       var jogos = analise.jogos.map(function (jogo) {
-        return { id: jogo.id, titulo: jogo.titulo, status: jogo.status, nota: jogo.nota, comentario: jogo.comentario, capa: jogo.capa ? ids[jogo.capa] : null };
+        var novo = armazenamento.copiarJogo(jogo);
+        novo.capa = jogo.capa ? ids[jogo.capa] : null;
+        return novo;
       });
       if (!armazenamento.salvar(jogos)) {
         throw new Error("colecao");

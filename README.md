@@ -1,42 +1,46 @@
 # SAVEPOINT
 
-Uma "rede social dos games". A Entrega 4 (E4) permite montar a sua coleção de jogos, com capas e sugestões de títulos, dar notas e personalizar o perfil, tudo salvo no próprio navegador.
+Uma "rede social dos games": a sua coleção de jogos, com capas, notas, tier list e perfil, salva no próprio navegador. HTML, CSS e JavaScript clássico, sem build.
+
+## Como abrir
+
+Dê um duplo clique no `index.html`. Nada a instalar; o JavaScript precisa estar ativado. A internet só é usada pela busca do RAWG, que é opcional.
 
 ## Como usar
 
-- **Adicionar:** escreva o título (até 80 caracteres), escolha o status e clique em "Adicionar" (ou aperte Enter no título). Títulos repetidos não entram, mesmo com outras maiúsculas, acentos ou espaços extras.
-- **Capa:** envie uma imagem no botão "Capa" (opcional) ao adicionar, ou abra o jogo e escolha "Trocar capa". Ela é recortada para 320×180. Sem capa, o card mostra uma arte padrão. O limite é de 150 capas.
-- **Abrir um jogo:** clique no card (ou use Tab e Enter). O card só mostra status e nota; a edição é na janela "Editar jogo", que também mostra o comentário, quando existe. "Pronto", ✕ ou Esc fecham.
-- **Mudar o status:** use a lista "Status" da janela. A mudança é salva na hora.
-- **Dar nota:** use a lista "Nota" da janela ("Sem nota" ou de 0 a 10). A cor da nota no card muda: 0 a 3 bronze, 4 a 6 prata, 7 a 9 ouro e 10 ouro claro, com brilho no card.
-- **Perfil:** clique no lápis ao lado do nome para abrir "Editar perfil". Lá você troca o nome (até 40 caracteres) e a foto ("Alterar foto" ou clique na foto; JPG, PNG ou WebP até 20 MB, recortada no centro). "Remover foto" volta ao avatar padrão. Nada muda até "Salvar"; "Cancelar", ✕ ou Esc descartam.
-- **Remover:** abra o jogo e escolha "Remover". A página pede confirmação e não há como desfazer.
-- **Restaurar exemplos:** no rodapé; troca a sua lista pelos três jogos de exemplo, após confirmação.
+- **Início:** perfil (o lápis edita nome e foto), atividade recente, melhores notas, média e contagem por status.
+- **Jogos:** adicione com título (até 80 caracteres, sem repetir), status (Quero jogar, Em andamento, Finalizado, Abandonado) e capa opcional (até 150). Filtre por status. Clique num jogo para mudar status, nota, fileira ou capa, ou para removê-lo (não há como desfazer).
+- **Tier List:** a nota define a fileira: S (4,5 ou mais), A (4,0), B (3,0), C (2,0), D (abaixo de 2,0) e "Sem nota". Você pode escolher a fileira à mão; ela vale até voltar para "Automática" ("Voltar tudo ao automático" faz isso com todos).
+- **Nota:** de 0 a 5, com uma casa decimal (ex.: 4,2). Sem nota é diferente de 0.
 
-Os quatro status são **Quero jogar**, **Em andamento**, **Finalizado** e **Abandonado**.
+Notas antigas, de 0 a 10, são divididas por 2.
+
+## Backup
+
+O botão "Backup" exporta os jogos, as capas e o perfil para `savepoint-AAAA-MM-DD.json` (a chave do RAWG não vai junto). Importar **substitui** a coleção e só é liberado depois que você baixa ou compartilha a cópia atual. A coleção e o perfil anteriores também ficam copiados no navegador. O arquivo pode ter até 8 MB.
+
+## Onde os dados ficam
+
+No `localStorage`, só neste navegador e aparelho; nada é sincronizado. Eles somem ao limpar os dados de navegação ou ao fechar uma janela anônima. Os dados abertos do disco (`file://`) e os do site publicado são separados: para levar de um ao outro, exporte e importe.
+
+Se os dados salvos estiverem ilegíveis, a página fica só leitura e oferece "Começar coleção vazia", que copia o texto salvo antes e apaga as capas. Se forem de uma versão mais nova, nada é alterado: recarregue a página.
 
 ## Usar no celular
 
-Depois de publicado (veja "Publicar no GitHub Pages"), o SavePoint pode ser instalado como um app e abre sem internet, depois da primeira visita.
+No site publicado, o SavePoint pode ser instalado e abre sem internet depois da primeira visita. No Android (Chrome), use o menu > "Instalar app"; no iPhone (Safari), Compartilhar > "Adicionar à Tela de Início". No iPhone, instale antes de importar e exporte com frequência: o Safari pode apagar dados de sites parados.
 
-- **Android (Chrome):** abra o endereço, toque no menu ⋮ e em "Instalar app" (ou "Adicionar à tela inicial").
-- **iPhone (Safari):** abra o endereço, toque em Compartilhar e em "Adicionar à Tela de Início".
+## Busca e capas pelo RAWG
 
-**No iPhone, exporte com frequência.** O Safari pode apagar os dados de sites que ficam muito tempo sem uso. Instale na Tela de Início antes de importar a coleção: o app instalado guarda os dados separados do Safari.
+No site publicado, a busca funciona sem chave, por um Worker da Cloudflare (`worker/`), com limite de 50 buscas por IP por dia, 600 por dia e 18.000 por mês no total. Por `file://`, é preciso a sua chave (crie em https://rawg.io/apidocs e salve em "Busca RAWG").
 
-Cada aparelho tem a sua própria coleção; nada é sincronizado. A chave do RAWG precisa ser colada de novo em cada um.
+**Privacidade:** o texto digitado na busca é enviado ao RAWG, e as imagens são carregadas de `media.rawg.io`. Sem chave, o servidor do site guarda um código derivado do seu IP para contar o limite diário. A sua chave fica sem criptografia no `localStorage`: não a salve em computador compartilhado.
 
-## Backup: exportar e importar
+**Crédito:** dados e imagens do [RAWG](https://rawg.io).
 
-O botão "Backup", no cabeçalho, abre a janela.
+## Publicar (GitHub Pages)
 
-- **Exportar:** "Baixar cópia atual" gera `savepoint-AAAA-MM-DD.json` com os jogos, as capas e o perfil. "Compartilhar" aparece nos navegadores que aceitam compartilhar o arquivo. A chave do RAWG não vai junto.
-- **Importar:** **substitui** a coleção atual. O botão só é liberado depois que você baixa ou compartilha a cópia atual. Antes de confirmar, a página mostra o resumo do arquivo. Uma cópia da coleção e do perfil anteriores fica no navegador (`savepoint:colecao:backup:<data>` e `savepoint:perfil:backup:<data>`); as capas antigas ficam só no arquivo que você baixou.
-- São recusados arquivos acima de 8 MB, incompletos, de outro programa, de uma versão mais nova ou com mais de 150 capas. Se não couber no navegador, nada é alterado.
+Quem publica é o dono. Envie ao repositório público `savepoint`: `index.html`, `manifest.webmanifest`, `sw.js`, `.nojekyll`, `README.md`, `css`, `js` e `img`. **Não envie** `testes`, `prototipo` nem `docs`. Em "Settings" > "Pages", publique o branch `main`, pasta `/ (root)`.
 
+Todas as páginas da mesma conta `github.io` dividem os dados do navegador: não publique nela páginas com código de terceiros.
 
-
-- **Publicação:** pelo dono, no GitHub Pages.
-- Testes e acessibilidade.
-- **E7:** contas e feed, a avaliar.
-- **Depois:** comentários.
+Para atualizar o Worker, na pasta `worker`: `npx wrangler login` e `npx wrangler deploy` (a chave é o segredo `RAWG_KEY`).
