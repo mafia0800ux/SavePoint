@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="96" height="96" viewBox="0 0 96 96">
+  <title>Untitled-1</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M26 42 L70 42 C74.418 42 78 45.582 78 50 L78 78 C78 82.418 74.418 86 70 86 L26 86 C21.582 86 18 82.418 18 78 L18 50 C18 45.582 21.582 42 26 42 Z" fill="none" stroke="#9096a6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="30,42 30,26 40,14 56,14 66,26 66,42" fill="none" stroke="#9096a6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

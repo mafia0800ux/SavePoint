@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="196" height="196" viewBox="0 0 196 196">
+  <title>Untitled-1</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <rect x="28" y="0" width="140" height="28" fill="#0a8cff"/>
+    <rect x="0" y="28" width="196" height="140" fill="#0a8cff"/>
+    <rect x="28" y="168" width="140" height="28" fill="#0a8cff"/>
+    <rect x="56" y="35" width="28" height="126" fill="#0e0f14"/>
+    <rect x="84" y="35" width="98" height="70" fill="#0e0f14"/>
+    <rect x="28" y="147" width="84" height="28" fill="#0e0f14"/>
+    <rect x="84" y="58.8" width="23.8" height="22.4" fill="#ffffff"/>
+    <rect x="131.6" y="58.8" width="23.8" height="22.4" fill="#ffffff"/>
+    <rect x="107.8" y="36.4" width="23.8" height="22.4" fill="#ffffff"/>
+    <rect x="155.4" y="36.4" width="23.8" height="22.4" fill="#ffffff"/>
+    <rect x="107.8" y="81.2" width="23.8" height="22.4" fill="#ffffff"/>
+    <rect x="155.4" y="81.2" width="23.8" height="22.4" fill="#ffffff"/>
+  </g>
+</svg>
