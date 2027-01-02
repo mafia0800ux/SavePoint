@@ -36,14 +36,14 @@
       });
     })();
   </script>
-  <link rel="stylesheet" href="v5/estilos.css">
+  <link rel="stylesheet" href="v6/estilos.css">
 </head>
 <body>
   <header class="topo">
     <div class="faixa">
-      <p class="marca">
-        <img class="marca__logo" src="img/logo-azul.svg" alt="SavePoint" width="168" height="32">
-      </p>
+      <a class="marca" href="#inicio" aria-label="SavePoint, ir para o Início">
+        <img class="marca__logo" src="img/logo-azul.svg" alt="" width="168" height="32">
+      </a>
       <nav class="abas" aria-label="Seções">
         <a class="abas__link" href="#inicio" data-vista="inicio"><span class="icone icone--casa" aria-hidden="true"></span>Início</a>
         <a class="abas__link" href="#jogos" data-vista="jogos"><span class="icone icone--camadas" aria-hidden="true"></span>Jogos</a>
@@ -76,6 +76,7 @@
       <div id="vista-inicio" class="vista" hidden>
       <section id="perfil" class="perfil" aria-labelledby="perfil-nome" hidden>
         <img class="perfil__banner" src="img/banner.webp" alt="" width="1280" height="670">
+        <button id="trocar-fundo" class="pilula perfil__trocar" type="button" aria-haspopup="dialog"><span class="icone icone--imagem" aria-hidden="true"></span>Trocar capa de fundo</button>
         <div class="perfil__linha">
           <span class="avatar"><img id="perfil-avatar" class="perfil__avatar" src="img/avatar.svg" alt="" width="96" height="96"><span class="iniciais-perfil" aria-hidden="true" hidden></span></span>
           <div class="perfil__titulo">
@@ -103,9 +104,9 @@
       </div>
       <dialog id="editor" class="tela" aria-labelledby="titulo-editor">
         <div class="tela__topo">
-          <img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24">
+          <button class="tela__inicio" type="button" data-inicio aria-label="SavePoint, ir para o Início"><img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24"></button>
           <div class="tela__linha">
-            <button id="fechar-editor" class="botao botao--icone" type="button" aria-label="Voltar"><span class="icone icone--voltar" aria-hidden="true"></span></button>
+            <button id="fechar-editor" autofocus class="botao botao--icone" type="button" aria-label="Voltar"><span class="icone icone--voltar" aria-hidden="true"></span></button>
             <h2 id="titulo-editor" class="tela__titulo">Editar perfil</h2>
           </div>
         </div>
@@ -130,9 +131,9 @@
       </dialog>
       <dialog id="backup" class="tela" aria-labelledby="titulo-backup">
         <div class="tela__topo">
-          <img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24">
+          <button class="tela__inicio" type="button" data-inicio aria-label="SavePoint, ir para o Início"><img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24"></button>
           <div class="tela__linha">
-            <button id="fechar-backup" class="botao botao--icone" type="button" aria-label="Voltar"><span class="icone icone--voltar" aria-hidden="true"></span></button>
+            <button id="fechar-backup" autofocus class="botao botao--icone" type="button" aria-label="Voltar"><span class="icone icone--voltar" aria-hidden="true"></span></button>
             <h2 id="titulo-backup" class="tela__titulo">Backup</h2>
           </div>
         </div>
@@ -154,16 +155,16 @@
           <details class="dobra">
             <summary><span class="icone icone--escudo" aria-hidden="true"></span><span>Onde ficam os dados</span></summary>
             <div class="dobra__corpo">
-              <p class="ajuda">Só neste navegador. A cópia leva jogos, capas, o que você escreveu e o perfil; a chave do RAWG não vai junto. No iPhone, instale o SavePoint na Tela de Início e exporte com frequência.</p>
+              <p class="ajuda">Só neste navegador. A cópia leva jogos, capas, o que você escreveu, o perfil e a capa de fundo; a chave do RAWG não vai junto. No iPhone, instale o SavePoint na Tela de Início e exporte com frequência.</p>
             </div>
           </details>
         </div>
       </dialog>
       <dialog id="config-rawg" class="tela" aria-labelledby="titulo-config">
         <div class="tela__topo">
-          <img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24">
+          <button class="tela__inicio" type="button" data-inicio aria-label="SavePoint, ir para o Início"><img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24"></button>
           <div class="tela__linha">
-            <button id="fechar-config" class="botao botao--icone" type="button" aria-label="Voltar"><span class="icone icone--voltar" aria-hidden="true"></span></button>
+            <button id="fechar-config" autofocus class="botao botao--icone" type="button" aria-label="Voltar"><span class="icone icone--voltar" aria-hidden="true"></span></button>
             <h2 id="titulo-config" class="tela__titulo">Busca RAWG</h2>
           </div>
         </div>
@@ -241,7 +242,7 @@
 
       <dialog id="painel-adicionar" class="tela" aria-labelledby="titulo-adicionar">
         <div class="tela__topo">
-          <img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24">
+          <button class="tela__inicio" type="button" data-inicio aria-label="SavePoint, ir para o Início"><img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24"></button>
           <div class="tela__linha">
             <button id="fechar-adicionar" class="botao botao--icone" type="button" aria-label="Voltar"><span class="icone icone--voltar" aria-hidden="true"></span></button>
             <h2 id="titulo-adicionar" class="tela__titulo">Adicionar jogo</h2>
@@ -327,10 +328,19 @@
         <input id="campo-capa" type="file" accept="image/jpeg,image/png,image/webp" hidden>
       </dialog>
 
+      <dialog id="folha-fundo" class="folha" aria-labelledby="titulo-fundo">
+        <span class="folha__pegador" aria-hidden="true"></span>
+        <h2 id="titulo-fundo" class="folha__titulo">Capa de fundo</h2>
+        <button id="escolher-fundo" class="botao botao--linha" type="button"><span class="icone icone--imagem" aria-hidden="true"></span>Escolher imagem<span class="botao__seta icone icone--seta-direita" aria-hidden="true"></span></button>
+        <button id="fundo-padrao" class="botao botao--linha" type="button"><span class="icone icone--padrao" aria-hidden="true"></span>Usar a padrão<span class="botao__seta icone icone--seta-direita" aria-hidden="true"></span></button>
+        <input id="campo-fundo" class="so-leitor" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-hidden="true">
+        <p id="mensagem-fundo" class="mensagem" aria-live="polite"></p>
+        <button id="fechar-fundo" class="elo elo--centro" type="button">Cancelar</button>
+      </dialog>
       <dialog id="folha-nota" class="tela tela--nota" aria-labelledby="titulo-nota">
         <div id="nota-capa" class="nota-fundo" aria-hidden="true"></div>
         <div class="tela__topo">
-          <img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24">
+          <button class="tela__inicio" type="button" data-inicio aria-label="SavePoint, ir para o Início"><img class="tela__marca" src="img/logo-azul.svg" alt="" width="128" height="24"></button>
           <div class="tela__linha">
             <button id="fechar-nota" class="botao botao--icone" type="button" aria-label="Voltar"><span class="icone icone--voltar" aria-hidden="true"></span></button>
             <h2 id="titulo-nota" class="tela__titulo">Dar nota</h2>
@@ -347,6 +357,8 @@
           </div>
           <button id="limpar-nota" class="elo elo--centro" type="button">Limpar nota</button>
           <button id="pronto-nota" class="botao botao--principal botao--largo" type="button">Aplicar nota</button>
+          <button id="agora-nao" class="botao botao--largo" type="button" hidden>Agora não</button>
+          <p id="mensagem-nota" class="mensagem" role="alert"></p>
           <span id="anuncio-nota" class="so-leitor" aria-live="polite"></span>
         </div>
       </dialog>
@@ -373,16 +385,16 @@
     </div>
   </footer>
 
-  <script src="v5/dados.js" defer></script>
-  <script src="v5/regras.js" defer></script>
-  <script src="v5/armazenamento.js" defer></script>
-  <script src="v5/foto.js" defer></script>
-  <script src="v5/rawg.js" defer></script>
-  <script src="v5/transferencia.js" defer></script>
-  <script src="v5/pwa.js" defer></script>
-  <script src="v5/inicio.js" defer></script>
-  <script src="v5/tierlist.js" defer></script>
-  <script src="v5/nota.js" defer></script>
-  <script src="v5/app.js" defer></script>
+  <script src="v6/dados.js" defer></script>
+  <script src="v6/regras.js" defer></script>
+  <script src="v6/armazenamento.js" defer></script>
+  <script src="v6/foto.js" defer></script>
+  <script src="v6/rawg.js" defer></script>
+  <script src="v6/transferencia.js" defer></script>
+  <script src="v6/pwa.js" defer></script>
+  <script src="v6/inicio.js" defer></script>
+  <script src="v6/tierlist.js" defer></script>
+  <script src="v6/nota.js" defer></script>
+  <script src="v6/app.js" defer></script>
 </body>
 </html>

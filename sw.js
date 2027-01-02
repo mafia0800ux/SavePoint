@@ -4,25 +4,25 @@
 // Só GET da mesma origem. O RAWG (api e media.rawg.io) nunca passa por aqui.
 "use strict";
 
-var VERSAO = "savepoint-v5";
+var VERSAO = "savepoint-v6";
 
 // Caminhos relativos ao sw.js: funcionam em usuario.github.io/savepoint/.
 var ARQUIVOS = [
   "./",
   "index.html",
   "manifest.webmanifest",
-  "v5/estilos.css",
-  "v5/dados.js",
-  "v5/regras.js",
-  "v5/armazenamento.js",
-  "v5/foto.js",
-  "v5/rawg.js",
-  "v5/transferencia.js",
-  "v5/pwa.js",
-  "v5/inicio.js",
-  "v5/tierlist.js",
-  "v5/nota.js",
-  "v5/app.js",
+  "v6/estilos.css",
+  "v6/dados.js",
+  "v6/regras.js",
+  "v6/armazenamento.js",
+  "v6/foto.js",
+  "v6/rawg.js",
+  "v6/transferencia.js",
+  "v6/pwa.js",
+  "v6/inicio.js",
+  "v6/tierlist.js",
+  "v6/nota.js",
+  "v6/app.js",
   "img/avatar.svg",
   "img/banner.webp",
   "img/logo-azul.svg",
@@ -40,6 +40,9 @@ var ARQUIVOS = [
   "img/ui/check.svg",
   "img/ui/compartilhar.svg",
   "img/ui/controle.svg",
+  "img/ui/controle-cheio.svg",
+  "img/ui/trofeu.svg",
+  "img/ui/padrao.svg",
   "img/ui/enviar.svg",
   "img/ui/escudo.svg",
   "img/ui/estrela-vazia.svg",
