@@ -2,7 +2,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="96" height="96" viewBox="0 0 96 96">
   <title>Untitled-1</title>
   <g id="Layer_1" data-name="Layer 1">
-    <polygon points="48,10 80,22 76,60 48,86 20,60 16,22" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-    <polyline points="33,48 45,60 65,36" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M48 9 C58 17 69 21 80 21 L80 46 C80 68 66 80 48 88 C30 80 16 68 16 46 L16 21 C27 21 38 17 48 9 Z" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="33,48 45,60 65,38" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </svg>

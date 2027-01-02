@@ -4,25 +4,25 @@
 // Só GET da mesma origem. O RAWG (api e media.rawg.io) nunca passa por aqui.
 "use strict";
 
-var VERSAO = "savepoint-v4";
+var VERSAO = "savepoint-v5";
 
 // Caminhos relativos ao sw.js: funcionam em usuario.github.io/savepoint/.
 var ARQUIVOS = [
   "./",
   "index.html",
   "manifest.webmanifest",
-  "v4/estilos.css",
-  "v4/dados.js",
-  "v4/regras.js",
-  "v4/armazenamento.js",
-  "v4/foto.js",
-  "v4/rawg.js",
-  "v4/transferencia.js",
-  "v4/pwa.js",
-  "v4/inicio.js",
-  "v4/tierlist.js",
-  "v4/nota.js",
-  "v4/app.js",
+  "v5/estilos.css",
+  "v5/dados.js",
+  "v5/regras.js",
+  "v5/armazenamento.js",
+  "v5/foto.js",
+  "v5/rawg.js",
+  "v5/transferencia.js",
+  "v5/pwa.js",
+  "v5/inicio.js",
+  "v5/tierlist.js",
+  "v5/nota.js",
+  "v5/app.js",
   "img/avatar.svg",
   "img/banner.webp",
   "img/logo-azul.svg",

@@ -41,7 +41,7 @@ No site publicado, a busca funciona sem chave, por um Worker da Cloudflare (`wor
 
 ## Publicar (GitHub Pages)
 
-Quem publica é o dono. Envie ao repositório público `savepoint`: `index.html`, `manifest.webmanifest`, `sw.js`, `.nojekyll`, `README.md`, `v4`, `v3`, `img`, `css` e `js`. O código atual está em `v4`; `v3`, `css` e `js` são de versões anteriores e continuam publicados para quem ainda tem uma página antiga guardada no aparelho. Ao mudar qualquer arquivo do site, troque `VERSAO` no `sw.js`. **Não envie** `testes`, `prototipo` nem `docs`. Em "Settings" > "Pages", publique o branch `main`, pasta `/ (root)`.
+Quem publica é o dono. Envie ao repositório público `savepoint`: `index.html`, `manifest.webmanifest`, `sw.js`, `.nojekyll`, `README.md`, `v5`, `v4`, `v3`, `img`, `css` e `js`. O código atual está em `v5`; `v4`, `v3`, `css` e `js` são de versões anteriores e continuam publicados para quem ainda tem uma página antiga guardada no aparelho. Ao mudar qualquer arquivo do site, troque `VERSAO` no `sw.js`. **Não envie** `testes`, `prototipo` nem `docs`. Em "Settings" > "Pages", publique o branch `main`, pasta `/ (root)`.
 
 Todas as páginas da mesma conta `github.io` dividem os dados do navegador: não publique nela páginas com código de terceiros.
 
